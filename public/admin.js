@@ -128,18 +128,19 @@ document.addEventListener('change', e => guard(async () => {
   if (t.id === 'ph' && t.files[0]) { let b; try { b = await shrink(t.files[0]) } catch { return toast('यह फोटो नहीं खुली। JPG या PNG चुनें।') } const { img } = await A(`/products/${t.dataset.id}/image`, null, { method: 'PUT', headers: { 'Content-Type': b.type }, body: b }); dlg.querySelector('.im .pic').innerHTML = art({ img }); toast('फोटो चढ़ गई'); P.find(p => p.id === t.dataset.id).img = img }
 }))
 document.addEventListener('submit', async e => {
-  e.preventDefault(); const f = e.target, b = Object.fromEntries(new FormData(f, e.submitter)), btn = e.submitter
+  e.preventDefault(); // फ़ॉर्म में id नाम का खाना भी है, इसलिए fid नहीं चलता
+  const f = e.target, fid = f.getAttribute('id'), b = Object.fromEntries(new FormData(f, e.submitter)), btn = e.submitter
   f.querySelectorAll('[type=checkbox]').forEach(c => b[c.name] = c.checked); if (btn) btn.disabled = true
   try {
-    if (f.id === 'lo') { await A('/login', { password: b.password }); await show() }
-    if (f.id === 'pf') { const { product } = await A('/products', b); delete edits[product.id]; toast('सेव हो गया'); await show(); if (!b.id) pform(product); else dlg.close() }
-    if (f.id === 'bf') { const it = [...f.querySelectorAll('.ci')].map(l => ({ id: l.querySelector('[name=id]').value, q: l.querySelector('[name=q]').value, rate: l.querySelector('[name=rate]').value })); await A('/purchases', { supplier: b.supplier, bill: b.bill, paid: b.paid, items: it }); P = []; dlg.close(); toast('बिल सेव हुआ, स्टॉक बढ़ गया'); await show() }
-    if (f.id === 'py') { await A(`/purchases/${f.dataset.id}/pay`, b); dlg.close(); await show() }
-    if (f.id === 'cf') { await A('/customers', b); dlg.close(); toast('सेव हो गया'); await show() }
-    if (f.id === 'lf') { await A(`/customers/${f.dataset.id}/ledger`, b); await show(); await khata(+f.dataset.id); toast('खाते में लिख दिया') }
-    if (f.id === 'np') { await A('/password', { password: b.password }); toast('नया पासवर्ड चालू हो गया'); await show() }
-    if (f.id === 'se') { await A('/settings', b); toast('सेटिंग सेव हो गई'); await show() }
-  } catch (x) { if (x.code === 401 && f.id !== 'lo') login('समय पूरा हो गया, फिर लॉगिन करें'); else { const er = f.querySelector('.er'); if (er) er.textContent = x.message; else toast(x.message) } } finally { if (btn) btn.disabled = false }
+    if (fid === 'lo') { await A('/login', { password: b.password }); await show() }
+    if (fid === 'pf') { const { product } = await A('/products', b); delete edits[product.id]; toast('सेव हो गया'); await show(); if (!b.id) pform(product); else dlg.close() }
+    if (fid === 'bf') { const it = [...f.querySelectorAll('.ci')].map(l => ({ id: l.querySelector('[name=id]').value, q: l.querySelector('[name=q]').value, rate: l.querySelector('[name=rate]').value })); await A('/purchases', { supplier: b.supplier, bill: b.bill, paid: b.paid, items: it }); P = []; dlg.close(); toast('बिल सेव हुआ, स्टॉक बढ़ गया'); await show() }
+    if (fid === 'py') { await A(`/purchases/${f.dataset.id}/pay`, b); dlg.close(); await show() }
+    if (fid === 'cf') { await A('/customers', b); dlg.close(); toast('सेव हो गया'); await show() }
+    if (fid === 'lf') { await A(`/customers/${f.dataset.id}/ledger`, b); await show(); await khata(+f.dataset.id); toast('खाते में लिख दिया') }
+    if (fid === 'np') { await A('/password', { password: b.password }); toast('नया पासवर्ड चालू हो गया'); await show() }
+    if (fid === 'se') { await A('/settings', b); toast('सेटिंग सेव हो गई'); await show() }
+  } catch (x) { if (x.code === 401 && fid !== 'lo') login('समय पूरा हो गया, फिर लॉगिन करें'); else { const er = f.querySelector('.er'); if (er) er.textContent = x.message; else toast(x.message) } } finally { if (btn) btn.disabled = false }
 })
 // नया ऑर्डर आए तो आवाज़ और निशान
 setInterval(async () => {

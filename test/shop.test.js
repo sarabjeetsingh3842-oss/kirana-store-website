@@ -121,3 +121,9 @@ test('दूसरी साइट से भेजा अनुरोध और
   assert.equal((await admin('/api/admin/settings', 'open=0', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })).s, 415)
   let last; for (let i = 0; i < 12; i++) last = await guest('/api/admin/login', { password: 'x' + i }); assert.equal(last.s, 429)
 })
+
+test('एडमिन के फ़ॉर्म: id नाम वाले खाने से फ़ॉर्म की पहचान न बिगड़े', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile(new URL('../public/admin.js', import.meta.url), 'utf8')
+  assert.doesNotMatch(src, /\bf\.id ===/)
+})
