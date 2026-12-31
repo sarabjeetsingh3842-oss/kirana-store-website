@@ -17,6 +17,6 @@ gh repo view "$R" >/dev/null 2>&1 || gh repo create "$R" --private || stop "GitH
 git remote get-url origin >/dev/null 2>&1 || git remote add origin "https://github.com/$R.git"
 git push -u origin main || stop "GitHub par isi naam ki jagah me pehle se kuch aur hai. Kuch mitaya nahi gaya."
 echo "Ho gaya: https://github.com/$R"
-echo "Ab Render khul raha hai. ADMIN_PASSWORD bharein aur Deploy dabayein."
+echo "Ab Render khul raha hai. Deploy Blueprint dabayein."
 open "https://render.com/deploy?repo=https://github.com/$R"
 read -r -p "Enter dabayein"

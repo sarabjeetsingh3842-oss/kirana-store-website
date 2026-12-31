@@ -26,6 +26,6 @@ git push -u origin main || (
 )
 echo.
 echo Ho gaya: https://github.com/%REPO%
-echo Ab Render khul raha hai. ADMIN_PASSWORD bharein aur Deploy dabayein.
+echo Ab Render khul raha hai. Deploy Blueprint dabayein.
 start "" "https://render.com/deploy?repo=https://github.com/%REPO%"
 pause

@@ -4,6 +4,7 @@ databases:
   - name: kirana-db
     plan: free
     region: singapore
+    ipAllowList: [] # सिर्फ़ Render के अंदर से खुले
 
 services:
   - type: web
@@ -24,5 +25,5 @@ services:
         fromDatabase:
           name: kirana-db
           property: connectionString
-      - key: ADMIN_PASSWORD # मालिक का पहला पासवर्ड, कम से कम 8 अक्षर
-        sync: false
+      - key: ADMIN_PASSWORD # मालिक का पहला पासवर्ड। Render खुद बनाता है, Environment पेज में दिखता है।
+        generateValue: true

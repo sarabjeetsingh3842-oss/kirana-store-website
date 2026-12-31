@@ -2,6 +2,9 @@ import { esc, money, qty, art, ic, wa, when, call, toast, waMark, waCheck, STATU
 const $ = s => document.querySelector(s), main = $('#main'), dlg = $('#dlg'), A = (p, b, o) => call('/admin' + p, b, o)
 const TABS = [['home', 'होम', 'home', '#45525e'], ['orders', 'ऑर्डर', 'list', '#0a7a3c'], ['stock', 'सामान और भाव', 'shelf', '#f5a800'], ['buy', 'खरीद', 'truck', '#1557c0'], ['khata', 'ग्राहक और उधार', 'book', '#c4281c'], ['set', 'सेटिंग', 'gear', '#6b3fb0']]
 let H, view = 'home', st = 'new', find = '', cat = '', P = [], C = [], O = [], edits = {}, onlyLow = false
+// शुरू वाला लिंक: /admin#start=...
+const START = location.hash.startsWith('#start=') ? decodeURIComponent(location.hash.slice(7)) : ''
+if (START) history.replaceState(null, '', '/admin')
 const day = d => new Date(d + 'T00:00:00+05:30').toLocaleDateString('hi-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
 const field = (n, t, v = '', x = '') => `<label class="${/class0/.test(x) ? 'a' : ''}">${t}<input name="${n}" value="${esc(v)}" ${x.replace('class0', '')}></label>`
 const check = (n, t, v) => `<label class="ck"><input type="checkbox" name="${n}" ${v ? 'checked' : ''}>${t}</label>`
@@ -13,7 +16,7 @@ function nav() {
 }
 function login(m = '') {
   document.body.classList.add('lo0'); $('#nav').hidden = true; $('#nav').innerHTML = ''; if (dlg.open) dlg.close()
-  main.innerHTML = `<h1 class="ph">मालिक का लॉगिन</h1><form id="lo" class="fm" style="margin-top:20px"><input name="u" value="admin" autocomplete="username" hidden><label>एडमिन पासवर्ड<input name="password" type="password" required autocomplete="current-password" autofocus></label><button class="btn k">लॉगिन करें</button><p class="er" role="alert">${esc(m)}</p></form>`
+  main.innerHTML = `<h1 class="ph">मालिक का लॉगिन</h1><form id="lo" class="fm" style="margin-top:20px"><input name="u" value="admin" autocomplete="username" hidden><label>एडमिन पासवर्ड<input name="password" type="password" required autocomplete="current-password" autofocus value="${esc(START)}"></label><button class="btn k">लॉगिन करें</button><p class="er" role="alert">${esc(m)}</p></form>`
 }
 const guard = async fn => { try { return await fn() } catch (e) { if (e.code === 401) login(); else toast(e.message) } }
 const warnTemp = () => H.temp ? `<p class="warn" style="margin:0 0 20px">डेटाबेस नहीं जुड़ा है। सर्वर दोबारा चालू होते ही ऑर्डर, स्टॉक और सेटिंग मिट जाएँगे। Render में DATABASE_URL भरें।</p>` : ''
