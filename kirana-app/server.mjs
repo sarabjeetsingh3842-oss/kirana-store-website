@@ -1,0 +1,176 @@
+// किराना ऐप का सर्वर: एडमिन, दुकानों के लिंक, और हर दुकान का अलग हिसाब।
+// नियम: हर दुकान का डेटा सिर्फ़ उसी दुकान के डिवाइस की चाबी से खुलता है। दुकान की ID हमेशा चाबी से निकलती है, कभी अनुरोध से नहीं।
+import http from 'node:http'
+import { createHash, pbkdf2, randomBytes, timingSafeEqual } from 'node:crypto'
+import { readFile, stat } from 'node:fs/promises'
+import { extname, join, normalize, sep } from 'node:path'
+import { promisify } from 'node:util'
+import { brotliCompress, constants } from 'node:zlib'
+import pg from 'pg'
+import { patch, synced } from './sync.mjs'
+
+const URL_ = process.env.DATABASE_URL, SETUP = process.env.ADMIN_SETUP ?? '', PORT = +(process.env.PORT ?? 3000), PUB = join(import.meta.dirname, 'public'), ADM = join(import.meta.dirname, 'admin')
+if (!URL_) { console.error('DATABASE_URL नहीं है'); process.exit(1) }
+const pool = new pg.Pool({ connectionString: URL_, max: 4, idleTimeoutMillis: 60000, connectionTimeoutMillis: 15000, ssl: /\.render\.com/.test(URL_) ? true : undefined })
+pool.on('error', e => console.error('db', e.message))
+const Q = (t, v) => pool.query(t, v).then(r => r.rows)
+const SCHEMA = `
+create schema if not exists kirana_app;
+create table if not exists kirana_app.admin(id int primary key default 1 check (id = 1), salt text not null, pw text not null, setup text not null, fails int not null default 0, until timestamptz);
+create table if not exists kirana_app.sessions(tok text primary key, at timestamptz not null default now());
+create table if not exists kirana_app.shops(id text primary key, n text not null, ph text not null, ad text not null default '', gs text not null default '', link text not null unique, pin jsonb, pinv int not null default 0, fails int not null default 0, until timestamptz, active boolean not null default true, seq bigint not null default 0, devn int not null default 0, sent timestamptz, seen timestamptz, at timestamptz not null default now());
+create table if not exists kirana_app.devices(tok text primary key, shop text not null references kirana_app.shops(id), no int not null, name text not null default '', last bigint not null default 0, off boolean not null default false, seen timestamptz, at timestamptz not null default now());
+create table if not exists kirana_app.recs(shop text not null references kirana_app.shops(id), s text not null, id text not null, d jsonb, seq bigint not null, primary key (shop, s, id));
+create index if not exists recs_seq on kirana_app.recs(shop, seq);`
+
+class Err extends Error { constructor(code, msg, x = {}) { super(msg); this.code = code; this.x = x } }
+const sha = t => createHash('sha256').update(String(t)).digest('hex'), rnd = n => randomBytes(n).toString('base64url')
+const newLink = () => randomBytes(12).toString('hex')
+const kdf = promisify(pbkdf2)
+/** ऐप वाला ही तरीका, ताकि वही PIN बिना नेट के भी खुले */
+const mkPin = async (pin, salt = randomBytes(16)) => ({ h: (await kdf(pin.normalize('NFC'), salt, 210000, 32, 'sha256')).toString('hex'), s: salt.toString('hex') })
+const samePin = async (pin, x) => timingSafeEqual(Buffer.from((await mkPin(pin, Buffer.from(x.s, 'hex'))).h), Buffer.from(x.h))
+const pinOK = p => { if (!/^\d{4}$/.test(p)) throw new Err(400, '4 अंक का PIN लिखें।'); if (/^(\d)\1{3}$/.test(p) || p === '1234') throw new Err(400, 'यह PIN बहुत आसान है, दूसरा चुनें।') }
+const wait = f => f < 5 ? null : new Date(Date.now() + Math.min(60, 5 * 2 ** (f - 5)) * 60000)
+const locked = r => { if (r.until && r.until > new Date()) throw new Err(429, `बहुत बार गलत डाला। ${Math.ceil((r.until - Date.now()) / 60000)} मिनट बाद कोशिश करें।`) }
+const txt = (x, max) => String(x ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max)
+async function tx(f) { const c = await pool.connect(); try { await c.query('begin'); const r = await f((t, v) => c.query(t, v).then(r => r.rows)); await c.query('commit'); return r } catch (e) { await c.query('rollback').catch(() => {}); throw e } finally { c.release() } }
+
+/* बार-बार अनुमान लगाने वालों को रोकना */
+const hits = new Map(); setInterval(() => hits.clear(), 60000).unref()
+const limit = (req, key, max) => { const k = key + (String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress).split(',')[0].trim()), n = (hits.get(k) ?? 0) + 1; hits.set(k, n); if (n > max) throw new Err(429, 'थोड़ा रुककर कोशिश करें।') }
+
+/* एडमिन */
+const cookie = req => /(?:^|;\s*)ka=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1] ?? ''
+const isAdmin = async req => { const t = cookie(req); return !!t && (await Q(`select 1 from kirana_app.sessions where tok=$1 and at > now() - interval '30 days'`, [sha(t)])).length > 0 }
+const login = async res => { const t = rnd(32); await Q('insert into kirana_app.sessions(tok) values($1)', [sha(t)]); await Q(`delete from kirana_app.sessions where at < now() - interval '30 days'`); res.setHeader('Set-Cookie', `ka=${t}; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000${process.env.INSECURE ? '' : '; Secure'}`) }
+const pwOK = p => { if (String(p).length < 8 || !/\d/.test(p) || !/\D/.test(p)) throw new Err(400, 'पासवर्ड कम से कम 8 अक्षर का हो, जिसमें एक अंक और एक अक्षर हो।') }
+const view = s => ({ id: s.id, n: s.n, ph: s.ph, ad: s.ad, gs: s.gs, link: s.link, active: s.active, open: !!s.pin, sent: s.sent, seen: s.seen, dev: +(s.dev ?? 0), at: s.at })
+function form(b) {
+  const n = txt(b.n, 80), ad = txt(b.ad, 200), gs = txt(b.gs, 20).toUpperCase().replace(/\s/g, ''); let ph = String(b.ph ?? '').replace(/[०-९]/g, c => c.charCodeAt(0) - 0x966).replace(/\D/g, ''); if (ph.length === 12 && ph.startsWith('91')) ph = ph.slice(2); if (ph.length === 11 && ph[0] === '0') ph = ph.slice(1)
+  if (!n) throw new Err(400, 'दुकान का नाम लिखें।'); if (!/^[6-9]\d{9}$/.test(ph)) throw new Err(400, 'WhatsApp का 10 अंक का सही नंबर लिखें।'); if (gs && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(gs)) throw new Err(400, 'GST नंबर 15 अक्षर का होता है। गलत हो तो खाली छोड़ दें।')
+  return { n, ad, gs, ph }
+}
+const LIST = `select s.*, (select count(*) from kirana_app.devices d where d.shop = s.id and not d.off) dev from kirana_app.shops s`
+const one = async id => { const [s] = await Q(LIST + ' where s.id=$1', [String(id)]); if (!s) throw new Err(404, 'यह दुकान नहीं मिली'); return view(s) }
+const ADMIN = {
+  async state(b, req) { const [a] = await Q('select setup from kirana_app.admin'); return { ready: !!a, in: !!a && await isAdmin(req) } },
+  /** एक बार वाला लिंक। वही कोड दोबारा नहीं चलता; Render में नया कोड डालने पर पासवर्ड फिर से बन सकता है। */
+  async setup(b, req, res) {
+    limit(req, 'setup', 10); if (!/^[0-9a-f]{64}$/.test(SETUP) || sha(b.code) !== SETUP) throw new Err(403, 'यह लिंक सही नहीं है।'); pwOK(b.pw); const [a] = await Q('select setup from kirana_app.admin'); if (a?.setup === SETUP) throw new Err(403, 'यह लिंक इस्तेमाल हो चुका है। अपने पासवर्ड से खोलें।')
+    const p = await mkPin(b.pw); await tx(async q => { await q('delete from kirana_app.sessions'); await q('insert into kirana_app.admin(id,salt,pw,setup) values(1,$1,$2,$3) on conflict(id) do update set salt=$1,pw=$2,setup=$3,fails=0,until=null', [p.s, p.h, SETUP]) }); await login(res); return {}
+  },
+  async login(b, req, res) {
+    limit(req, 'login', 10); const [a] = await Q('select * from kirana_app.admin'); if (!a) throw new Err(403, 'पहले एडमिन का लिंक खोलकर पासवर्ड बनाएँ।'); locked(a)
+    if (!await samePin(String(b.pw ?? ''), { h: a.pw, s: a.salt })) { await Q('update kirana_app.admin set fails=fails+1, until=$1', [wait(a.fails + 1)]); throw new Err(403, 'पासवर्ड गलत है।') }
+    await Q('update kirana_app.admin set fails=0, until=null'); await login(res); return {}
+  },
+}
+const ADMIN_IN = {
+  async out(b, req, res) { await Q('delete from kirana_app.sessions where tok=$1', [sha(cookie(req))]); res.setHeader('Set-Cookie', 'ka=; Path=/; Max-Age=0'); return {} },
+  list: async () => ({ shops: (await Q(LIST + ' order by s.at desc')).map(view) }),
+  async add(b) { const f = form(b); if (!b.ok) { const [d] = await Q('select n from kirana_app.shops where ph=$1 limit 1', [f.ph]); if (d) throw new Err(409, `यह नंबर पहले से "${d.n}" का है।`, { dup: true }) } const id = 's' + rnd(9); await Q('insert into kirana_app.shops(id,n,ph,ad,gs,link) values($1,$2,$3,$4,$5,$6)', [id, f.n, f.ph, f.ad, f.gs, newLink()]); return { shop: await one(id) } },
+  async edit(b) { const f = form(b); await Q('update kirana_app.shops set n=$2,ph=$3,ad=$4,gs=$5 where id=$1', [String(b.id), f.n, f.ph, f.ad, f.gs]); return { shop: await one(b.id) } },
+  async sent(b) { await Q('update kirana_app.shops set sent=now() where id=$1', [String(b.id)]); return { shop: await one(b.id) } },
+  async active(b) { await Q('update kirana_app.shops set active=$2 where id=$1', [String(b.id), b.on === true]); return { shop: await one(b.id) } },
+  /** PIN भूले या फ़ोन खोया: पुराना लिंक, PIN और सारे डिवाइस बंद। हिसाब वही रहता है। */
+  async relink(b) { await tx(async q => { await q('update kirana_app.shops set link=$2,pin=null,pinv=pinv+1,fails=0,until=null,sent=null where id=$1', [String(b.id), newLink()]); await q('update kirana_app.devices set off=true where shop=$1', [String(b.id)]) }); return { shop: await one(b.id) } },
+}
+
+/* दुकान */
+const byLink = async (t, q = Q, lock = '') => { const [s] = /^[\w-]{24}$/.test(t ?? '') ? await q('select * from kirana_app.shops where link=$1' + lock, [t]) : []; if (!s) throw new Err(404, 'यह लिंक अब नहीं चलता। एडमिन से नया लिंक माँगें।'); return s }
+const info = s => ({ id: s.id, n: s.n, ph: s.ph, ad: s.ad, gs: s.gs })
+const bearer = req => /^Bearer ([\w-]{43})$/.exec(req.headers.authorization ?? '')?.[1]
+async function device(req, q = Q) { const t = bearer(req), [d] = t ? await q('select * from kirana_app.devices where tok=$1', [sha(t)]) : []; if (!d || d.off) throw new Err(401, 'इस डिवाइस का लिंक बदल गया है। एडमिन का नया लिंक खोलें।'); return d }
+const STORES = new Set(['P', 'C', 'V', 'B', 'U', 'K', 'R', 'T', 'M']), PAGE = 1500
+const goodOp = o => o && STORES.has(o.s) && typeof o.id === 'string' && o.id.length > 0 && o.id.length <= 64 && synced(o.s, o.id) && (o.k === 'd' || (o.k === 'n' && o.d && typeof o.d === 'object' && o.d.id === o.id) || (o.k === 'p' && (o.add === undefined || Array.isArray(o.add))))
+const SHOP = {
+  async link(b, req) { limit(req, 'link', 40); const s = await byLink(b.link); return { ...info(s), set: !!s.pin, active: s.active } },
+  async join(b, req) {
+    limit(req, 'join', 20); const pin = String(b.pin ?? ''); let bad = null
+    const r = await tx(async q => {
+      const s = await byLink(b.link, q, ' for update'); if (!s.active) throw new Err(403, 'यह दुकान अभी बंद है। एडमिन से बात करें।'); locked(s); let first = false, hash = s.pin
+      if (!s.pin) { pinOK(pin); hash = await mkPin(pin); first = s.devn === 0; await q('update kirana_app.shops set pin=$2, pinv=pinv+1 where id=$1', [s.id, hash]) }
+      else if (!await samePin(pin, s.pin)) { await q('update kirana_app.shops set fails=fails+1, until=$2 where id=$1', [s.id, wait(s.fails + 1)]); bad = new Err(403, 'PIN गलत है।'); return }
+      const t = rnd(32), [old] = b.prev ? await q('select * from kirana_app.devices where tok=$1 and shop=$2', [sha(b.prev), s.id]) : []; let no = old?.no
+      if (old) await q('update kirana_app.devices set tok=$2, off=false, seen=now() where tok=$1', [old.tok, sha(t)])
+      else { no = s.devn + 1; await q('insert into kirana_app.devices(tok,shop,no,name,seen) values($1,$2,$3,$4,now())', [sha(t), s.id, no, txt(b.name, 40)]) }
+      const [v] = await q('update kirana_app.shops set fails=0, until=null, seen=now(), devn=greatest(devn,$2) where id=$1 returning pinv', [s.id, no])
+      return { tok: t, no, first, pin: hash, pinv: v.pinv, shop: info(s) }
+    })
+    if (bad) throw bad; return r
+  },
+  async pin(b, req) {
+    const d = await device(req); let bad = null; const p = String(b.pin ?? ''); pinOK(p)
+    const r = await tx(async q => { const [s] = await q('select * from kirana_app.shops where id=$1 for update', [d.shop]); locked(s); if (!s.pin || !await samePin(String(b.old ?? ''), s.pin)) { await q('update kirana_app.shops set fails=fails+1, until=$2 where id=$1', [s.id, wait(s.fails + 1)]); bad = new Err(403, 'अभी का PIN गलत है'); return } const h = await mkPin(p), [v] = await q('update kirana_app.shops set pin=$2, pinv=pinv+1, fails=0 where id=$1 returning pinv', [s.id, h]); return { pin: h, pinv: v.pinv } })
+    if (bad) throw bad; return r
+  },
+  /** पहले इस डिवाइस के काम लगाओ, फिर जो इसने अभी नहीं देखा वह लौटाओ */
+  async sync(b, req) {
+    return tx(async q => {
+      const d0 = await device(req, q), [s] = await q('select * from kirana_app.shops where id=$1 for update', [d0.shop]), [d] = await q('select * from kirana_app.devices where tok=$1 for update', [d0.tok]); if (!d || d.off) throw new Err(401, 'इस डिवाइस का लिंक बदल गया है। एडमिन का नया लिंक खोलें।')
+      let seq = BigInt(s.seq), last = +d.last; const list = (Array.isArray(b.ops) ? b.ops : []).filter(o => Number.isSafeInteger(o?.n) && Array.isArray(o.ch)).sort((x, y) => x.n - y.n).filter(o => o.n > last), ch = list.flatMap(o => o.ch).filter(goodOp)
+      if (ch.length) {
+        const key = o => o.s + '\n' + o.id, ks = [...new Map(ch.map(o => [key(o), o])).values()], cur = new Map((await q('select r.s, r.id, r.d from kirana_app.recs r join unnest($2::text[], $3::text[]) k(s, id) on r.s = k.s and r.id = k.id where r.shop=$1', [s.id, ks.map(o => o.s), ks.map(o => o.id)])).map(r => [key(r), r.d]))
+        const touched = new Map(); for (const o of ch) { const k = key(o), had = cur.get(k), d = patch(had, o); if (!d && !had) continue; cur.set(k, d); touched.delete(k); touched.set(k, [o.s, o.id, d]) }
+        const rows = [...touched.values()].map(r => [...r, String(++seq)])
+        if (rows.length) await q('insert into kirana_app.recs(shop,s,id,d,seq) select $1, * from unnest($2::text[],$3::text[],$4::jsonb[],$5::bigint[]) on conflict (shop,s,id) do update set d=excluded.d, seq=excluded.seq', [s.id, rows.map(r => r[0]), rows.map(r => r[1]), rows.map(r => r[2] ? JSON.stringify(r[2]).replaceAll('\\u0000', '') : null), rows.map(r => r[3])])
+      }
+      if (list.length) last = list.at(-1).n
+      await q('update kirana_app.devices set last=$2, seen=now() where tok=$1', [d.tok, last]); await q('update kirana_app.shops set seq=$2, seen=now() where id=$1', [s.id, String(seq)])
+      const from = Number.isSafeInteger(b.cur) && b.cur >= 0 ? b.cur : 0, recs = await q('select s, id, d, seq from kirana_app.recs where shop=$1 and seq > $2 order by seq limit $3', [s.id, from, PAGE])
+      return { last, cur: recs.length ? +recs.at(-1).seq : Math.max(from, Number(seq)), more: recs.length === PAGE, recs: recs.map(r => [r.s, r.id, r.d]), active: s.active, ...(b.pinv !== s.pinv ? { pin: s.pin, pinv: s.pinv } : {}) }
+    })
+  },
+}
+
+/* फ़ाइलें */
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.gz': 'application/gzip' }
+const br = promisify(brotliCompress), cache = new Map()
+async function file(root, p) {
+  const f = normalize(join(root, p)); if (!f.startsWith(root + sep)) return null; if (cache.has(f)) return cache.get(f)
+  try { if (!(await stat(f)).isFile()) return null } catch { return null }
+  const x = extname(f), b = await readFile(f), z = /\.(html|js|mjs|css|json|webmanifest)$/.test(x) && b.length > 1024 ? await br(b, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }) : null, r = { b: z && b.length > 3e6 ? null : b, z, x, f, tag: '"' + createHash('sha1').update(b).digest('base64url').slice(0, 16) + '"' }
+  if (b.length < 3e6) cache.set(f, r); return { ...r, b }
+}
+async function give(req, res, root, p, type) {
+  const r = await file(root, p); if (!r) return false
+  const immut = /^\/?assets\//.test(p); res.setHeader('Content-Type', type ?? MIME[r.x] ?? 'application/octet-stream'); res.setHeader('Cache-Control', immut ? 'public, max-age=31536000, immutable' : 'no-cache'); res.setHeader('ETag', r.tag); res.setHeader('Vary', 'Accept-Encoding')
+  if (req.headers['if-none-match'] === r.tag) { res.writeHead(304).end(); return true }
+  const z = r.z && /\bbr\b/.test(req.headers['accept-encoding'] ?? ''); if (z) res.setHeader('Content-Encoding', 'br'); const b = z ? r.z : r.b; res.setHeader('Content-Length', b.length); res.writeHead(200).end(req.method === 'HEAD' ? undefined : b); return true
+}
+const manifest = (start, name) => JSON.stringify({ id: start, name, short_name: name.slice(0, 24), start_url: start, scope: '/', display: 'standalone', lang: 'hi', background_color: '#f4f6f7', theme_color: '#14191e', icons: [192, 512].flatMap(s => [{ src: `/icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any' }, { src: `/icon-m-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'maskable' }]) })
+const body = (req, max) => new Promise((ok, no) => { const c = []; let n = 0; req.on('data', x => { n += x.length; if (n > max) { no(new Err(413, 'बहुत बड़ा डेटा')); req.destroy() } else c.push(x) }); req.on('end', () => { try { ok(JSON.parse(Buffer.concat(c).toString() || '{}')) } catch { no(new Err(400, 'गलत अनुरोध')) } }); req.on('error', no) })
+
+let ready = false
+async function handle(req, res) {
+  const u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname)
+  for (const [k, v] of [['X-Content-Type-Options', 'nosniff'], ['Referrer-Policy', 'no-referrer'], ['X-Frame-Options', 'SAMEORIGIN'], ['X-Robots-Tag', 'noindex'], ['Permissions-Policy', 'camera=(self), microphone=(), geolocation=()']]) res.setHeader(k, v)
+  if (!process.env.INSECURE) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
+  if (p === '/healthz') { res.writeHead(ready ? 200 : 503).end(ready ? 'ok' : 'starting'); return }
+  const api = /^\/api\/(admin\/)?([a-z]+)$/.exec(p)
+  if (api) {
+    if (req.method !== 'POST' || !/^application\/json/.test(req.headers['content-type'] ?? '')) throw new Err(405, 'गलत अनुरोध'); res.setHeader('Cache-Control', 'no-store')
+    if (!ready) throw new Err(503, 'सर्वर चालू हो रहा है। एक मिनट में फिर कोशिश करें।')
+    const own = Object.hasOwn, adm = api[1] && own(ADMIN_IN, api[2]) ? ADMIN_IN[api[2]] : null, f = api[1] ? adm ?? (own(ADMIN, api[2]) ? ADMIN[api[2]] : null) : own(SHOP, api[2]) ? SHOP[api[2]] : null
+    if (!f) throw new Err(404, 'नहीं मिला'); if (adm && !await isAdmin(req)) throw new Err(401, 'फिर से लॉगिन करें।')
+    const out = JSON.stringify(await f(await body(req, api[2] === 'sync' ? 1.6e7 : 2e4), req, res)); res.setHeader('Content-Type', MIME['.json']); const big = out.length > 4096 && /\bbr\b/.test(req.headers['accept-encoding'] ?? ''); if (big) res.setHeader('Content-Encoding', 'br')
+    res.writeHead(200).end(big ? await br(Buffer.from(out), { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }) : out); return
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') throw new Err(405, 'गलत अनुरोध')
+  const m = /^\/s\/([\w-]{24})(\/app\.webmanifest)?$/.exec(p)
+  if (m?.[2]) { const [s] = ready ? await Q('select n from kirana_app.shops where link=$1', [m[1]]) : []; res.setHeader('Content-Type', MIME['.webmanifest']); res.writeHead(200).end(manifest('/s/' + m[1], s?.n ?? 'किराना ऐप')); return }
+  if (p === '/admin/app.webmanifest') { res.setHeader('Content-Type', MIME['.webmanifest']); res.writeHead(200).end(manifest('/admin', 'किराना एडमिन')); return }
+  if (p === '/admin' || p === '/admin/') { res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"); if (await give(req, res, ADM, 'index.html')) return }
+  if (p.startsWith('/admin/') && await give(req, res, ADM, p.slice(7))) return
+  if (p !== '/' && !m && await give(req, res, PUB, p.slice(1))) return
+  if ((p === '/' || p.startsWith('/s/')) && await give(req, res, PUB, 'index.html')) return
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }).end('यह पेज नहीं है')
+}
+const server = http.createServer((req, res) => handle(req, res).catch(e => {
+  const c = e instanceof Err ? e.code : e instanceof URIError ? 400 : 500; if (c === 500) console.error(req.method, req.url.replace(/\/s\/[\w-]+/, '/s/***'), e.message)
+  if (res.headersSent) return res.destroy(); res.setHeader('Content-Type', MIME['.json']); res.writeHead(c).end(JSON.stringify({ err: c === 500 ? 'सर्वर में दिक्कत है। थोड़ी देर में फिर कोशिश करें।' : e.message, ...e.x }))
+}))
+server.requestTimeout = 60000; server.listen(PORT, () => console.log('चालू', PORT))
+for (let i = 0; !ready; i++) try { await pool.query(SCHEMA); ready = true; console.log('डेटाबेस तैयार') } catch (e) { console.error('डेटाबेस:', e.message); await new Promise(r => setTimeout(r, Math.min(30000, 1000 * 2 ** i))) }
+process.on('SIGTERM', () => server.close(() => pool.end().then(() => process.exit(0))))

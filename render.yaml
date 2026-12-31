@@ -27,3 +27,23 @@ services:
           property: connectionString
       - key: ADMIN_PASSWORD # मालिक का पहला पासवर्ड। Render खुद बनाता है, Environment पेज में दिखता है।
         generateValue: true
+
+  # किराना बिलिंग ऐप और उसका एडमिन
+  - type: web
+    name: kirana-app
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: kirana-app
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.mjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kirana-db
+          property: connectionString
+      - key: ADMIN_SETUP # एडमिन के पहले लिंक के कोड का sha256, कोड खुद नहीं
+        value: fae4d41ad2ca36fced1c2c124c0e6eae71ed806d98730c1382d58247752d0b4a
