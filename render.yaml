@@ -1,0 +1,28 @@
+# Render इसी फ़ाइल को पढ़कर वेबसाइट और डेटाबेस बनाता है।
+# ध्यान रखें: मुफ़्त डेटाबेस 30 दिन बाद बंद हो जाता है। उससे पहले Render में उसका प्लान बदलें।
+databases:
+  - name: kirana-db
+    plan: free
+    region: singapore
+
+services:
+  - type: web
+    name: kirana-store-website
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    buildFilter:
+      ignoredPaths:
+        - kirana-app/**
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kirana-db
+          property: connectionString
+      - key: ADMIN_PASSWORD # मालिक का पहला पासवर्ड, कम से कम 8 अक्षर
+        sync: false

@@ -1,0 +1,21 @@
+{
+  "name": "kirana-store-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "किराना की ऑनलाइन दुकान: खरीदारी, ऑर्डर, स्टॉक, उधार खाता",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test",
+    "static": "node scripts/static.js"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4"
+  }
+}
