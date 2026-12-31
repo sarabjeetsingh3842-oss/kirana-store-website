@@ -39,7 +39,8 @@ export async function openDb({ url, dir }) {
   if (url) {
     const { default: pg } = await import('pg')
     pg.types.setTypeParser(1700, parseFloat)
-    const local = /@(localhost|127\.0\.0\.1)/.test(url)
+    // Render के अंदर का पता (बिना डॉट) और अपना कंप्यूटर: SSL नहीं। बाहर का डेटाबेस: SSL ज़रूरी।
+    const host = new URL(url).hostname, local = host === 'localhost' || host === '127.0.0.1' || !host.includes('.')
     const pool = new pg.Pool({ connectionString: url, max: 5, ssl: local || /sslmode=/.test(url) ? undefined : { rejectUnauthorized: true } })
     pool.on('error', e => console.error('db', e.message))
     q = async (s, p) => (await pool.query(s, p)).rows
