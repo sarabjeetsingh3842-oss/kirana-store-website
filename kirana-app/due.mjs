@@ -5,6 +5,9 @@ import QR from 'qrcode'
 import webpush from 'web-push'
 const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100, rid = k => k + randomBytes(9).toString('base64url')
 export const balOf = c => r2((Array.isArray(c?.L) ? c.L : []).reduce((a, x) => a + (Number(x.g) || 0) - (Number(x.r) || 0), 0))
+/** बाकी चुकाने की तय तारीख (ऐप के logic.ts byOf जैसा) */
+export const byOf = c => { if (!c?.by || balOf(c) <= 0) return ''; let b = 0; for (const e of [...c.L].sort((x, y) => x.at - y.at)) { b = r2(b + (+e.g || 0) - (+e.r || 0)); if (b <= 0 && e.at > (c.bt ?? 0)) return '' } return c.by }
+const ist = (n = 0) => new Date(Date.now() + 198e5 + n * 864e5).toISOString().slice(0, 10), dmy = s => new Date(s + 'T00:00:00Z').toLocaleDateString('hi-IN-u-nu-latn', { day: 'numeric', month: 'short', timeZone: 'UTC' })
 export const NAMES = { upi: 'UPI', razorpay: 'Razorpay', cashfree: 'Cashfree', link: 'ऑनलाइन लिंक' }
 const HOW = new Set(['UPI', 'नकद', 'बैंक', 'ऑनलाइन लिंक']), DAY = 864e5
 
@@ -51,8 +54,9 @@ export function dues({ Q, tx, Err, txt, limit, may, push, money, unseal, LINK_AP
     const [s] = await Q('select n, ph, link from kirana_app.shops where id=$1 and active', [shop]); if (!s) return
     const b = balOf(d), got = e => / मिला$/.test(e.t), by = e => String(e.t).replace(/( से)? मिला$/, ''), left = b > 0 ? `अब ${money(b)} बाकी` : b < 0 ? `अब ${money(-b)} ज़्यादा जमा` : 'हिसाब साफ़', mine = l.map(e => e.g > 0 ? `${money(e.g)} उधार लिखा` : got(e) ? `${money(e.r)} आए, ${by(e)} से` : `${money(e.r)} कम हुए, ${e.t}`).join('. '), your = l.map(e => e.g > 0 ? `${money(e.g)} उधार लिखा गया` : got(e) ? `आपके ${money(e.r)} मिल गए` : `${money(e.r)} कम हुए`).join('. ')
     ringShop({ shop, id: d.id, link: s.link }, `${d.n}: ${left}`, mine); waShop(shop, s.ph, `${d.n}: ${mine}\n${left}\n\n${LINK_APP}/s/${s.link}?kh=${d.id}`).catch(e => console.error('whatsapp', e.message)); waSend(s.ph, 'kirana_khata_shop', [d.n, mine, left])
-    if (d.lk) buyer(shop, d, s.n, `${your}. ${left}।`)
-    if (d.ph) { const lk = d.lk || randomBytes(18).toString('base64url'); if (await waSend(d.ph, 'kirana_khata_update', [s.n, your, left, `${LINK_APP}/u/${lk}`])) await edit(shop, async (q, put, get) => { const c = await get('C', d.id); if (c) await put('C', { ...c, lk: c.lk || lk, told: Math.max(c.told ?? 0, ...l.map(e => +e.at)) }) }) }
+    const full = b === 0 && l.at(-1).r > 0 ? 'आपकी पूरी पेमेंट आ चुकी है, हिसाब साफ़। धन्यवाद' : byOf(d) ? `${left}, ${dmy(byOf(d))} तक` : left
+    if (d.lk) buyer(shop, d, s.n, `${your}. ${full}।`)
+    if (d.ph) { const lk = d.lk || randomBytes(18).toString('base64url'); if (await waSend(d.ph, 'kirana_khata_update', [s.n, your, full, `${LINK_APP}/u/${lk}`])) await edit(shop, async (q, put, get) => { const c = await get('C', d.id); if (c) await put('C', { ...c, lk: c.lk || lk, told: Math.max(c.told ?? 0, ...l.map(e => +e.at)) }) }) }
   }
   const safe = x => typeof x?.endpoint === 'string' && x.endpoint.length < 1000 && URL.canParse(x.endpoint) && new URL(x.endpoint).protocol === 'https:' && HOSTS.test(new URL(x.endpoint).hostname)
   async function buyer(shop, d, n, body) {
@@ -81,7 +85,7 @@ export function dues({ Q, tx, Err, txt, limit, may, push, money, unseal, LINK_AP
     /** ग्राहक का पेज खुलने पर */
     async duesee(b, req) {
       limit(req, 'due', 60); let r = await find(b.t); const p = await way(r.shop, r.upi, r.n); await check(r.shop, r.id, p); r = await find(b.t); const due = Math.max(0, balOf(r.d))
-      return { shop: { n: r.n, ph: r.ph }, n: r.d.n, due, kind: p?.kind ?? '', ...(p?.kind === 'upi' ? { vpa: p.cfg.vpa, upi: due ? upiUrl(p.cfg, due) : '' } : {}), log: (await last(r.shop, r.id)).map(x => ({ at: x.at, a: x.a, k: x.k, how: x.how, ref: x.ref, why: x.why, st: x.st })), L: r.d.L.slice(-10).reverse().map(x => ({ at: x.at, t: x.t, ref: x.ref, g: x.g, r: x.r })) }
+      return { shop: { n: r.n, ph: r.ph }, n: r.d.n, due, by: byOf(r.d), kind: p?.kind ?? '', ...(p?.kind === 'upi' ? { vpa: p.cfg.vpa, upi: due ? upiUrl(p.cfg, due) : '' } : {}), log: (await last(r.shop, r.id)).map(x => ({ at: x.at, a: x.a, k: x.k, how: x.how, ref: x.ref, why: x.why, by: x.by, st: x.st })), L: r.d.L.slice(-10).reverse().map(x => ({ at: x.at, t: x.t, ref: x.ref, g: x.g, r: x.r })) }
     },
     async duepay(b, req) {
       limit(req, 'duepay', 15); const r = await find(b.t), p = await way(r.shop, r.upi, r.n), a = amtOf(b.a, balOf(r.d)); need(p, 'दुकान ने अभी ऑनलाइन पेमेंट चालू नहीं किया है')
@@ -101,9 +105,9 @@ export function dues({ Q, tx, Err, txt, limit, may, push, money, unseal, LINK_AP
     },
     /** "अभी नहीं दे सकते": एक दिन में एक ही लिखा जाता है, नया जवाब पुराने की जगह */
     async dueno(b, req) {
-      limit(req, 'dueans', 12); const r = await find(b.t), due = balOf(r.d); need(due > 0, 'आप पर कुछ बाकी नहीं है'); const why = txt(b.why, 120)
-      await edit(r.shop, async (q, put) => { const [w] = await q(`select d from kirana_app.recs where shop=$1 and s='R' and d->>'c'=$2 and d->>'k'='no' and (d->>'at')::numeric > $3 limit 1`, [r.shop, r.id, Date.now() - DAY]); await put('R', { id: w?.d.id ?? rid('r'), at: Date.now(), c: r.id, a: due, k: 'no', why }) })
-      ringShop(r, `${r.d.n}: अभी नहीं दे सकते`, why || `${money(due)} बाकी है।`); return SHOP.duesee(b, req)
+      limit(req, 'dueans', 12); const r = await find(b.t), due = balOf(r.d); need(due > 0, 'आप पर कुछ बाकी नहीं है'); const why = txt(b.why, 120), by = String(b.by ?? ''); need(!by || /^\d{4}-\d\d-\d\d$/.test(by) && by >= ist() && by <= ist(60), 'अगले 60 दिन के अंदर की तारीख चुनें')
+      await edit(r.shop, async (q, put, get) => { if (by) await put('C', { ...await get('C', r.id), by, bt: Date.now(), next: by }); const [w] = await q(`select d from kirana_app.recs where shop=$1 and s='R' and d->>'c'=$2 and d->>'k'='no' and (d->>'at')::numeric > $3 limit 1`, [r.shop, r.id, Date.now() - DAY]); await put('R', { id: w?.d.id ?? rid('r'), at: Date.now(), c: r.id, a: due, k: 'no', why, ...(by ? { by } : {}) }) })
+      ringShop(r, by ? `${r.d.n}: ${dmy(by)} तक देंगे` : `${r.d.n}: अभी नहीं दे सकते`, why || `${money(due)} बाकी है।`); return SHOP.duesee(b, req)
     },
     /** दुकान का जवाब: पैसा मिला या नहीं। एक ही बार लगता है, चाहे दो डिवाइस से दबे। */
     async dueok(b, req) {

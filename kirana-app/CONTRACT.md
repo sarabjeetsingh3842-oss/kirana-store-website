@@ -58,3 +58,9 @@ Orders: when the shop confirms a UPI payment, `pay_how` stays `upi` (`दुक�
 
 ## Balance messages (app side only)
 Every new line in a customer's ledger (`C.L`), from a device or from the payment page, makes the app server tell the shop and the customer: amount, and balance left. Shop: push, plus WhatsApp when the trial (Hi within 24 h) or WhatsApp Business is on. Customer: push if turned on at `/u/` (table `due_push`), WhatsApp Business template `kirana_khata_update`; otherwise the app opens a ready WhatsApp message. `C.told` = time of the last ledger entry the customer was told about. `orders` returns `seq` so an open app syncs at once.
+
+## Pay-by date
+`C.by` (YYYY-MM-DD) is the date by which a customer pays the rest, `C.bt` when it was set. Set by the shop or by the customer at `/u/` (`dueno` with `by`, at most 60 days). It ends by itself once the balance reached 0 after `bt` (`byOf` in logic.ts and due.mjs). A cleared customer leaves the dues list; the ledger and history stay.
+
+## Shop UPI ID
+When the owner saves a UPI ID in the shop settings, the app server creates the shop's `pay` row (kind `upi`), or updates its `vpa` if the kind is already `upi`. Any other kind is left alone. So the website shows the same UPI ID.

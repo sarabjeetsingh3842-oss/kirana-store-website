@@ -135,6 +135,7 @@ test('उधार का पेज: देखना, UPI, जवाब, गे�
     assert.equal((await call('duesee', { t: 'z'.repeat(24) })).s, 404); assert.equal((await call('duesee', { t: '%' })).s, 404); let r = await lk('duesee'); assert.deepEqual([r.due, r.kind, r.n, r.shop.n], [522, '', 'सीमा', 'उधार वाली']); assert.equal((await lk('duepay', { a: 10 })).s, 400)
     await call('pay', { set: { kind: 'upi', vpa: 'dukan@bank', name: 'दुकान' } }, au(A.t)); r = await lk('duesee'); assert.match(r.upi, /am=522\.00/); r = await lk('duepay', { a: '200' }); assert.match(r.qr, /<svg/); assert.match(r.upi, /pa=dukan%40bank.*am=200\.00/); assert.equal((await lk('duepay', { a: 600 })).s, 400)
     await lk('dueno', { why: '5 तारीख को' }); await lk('dueno', { why: '6 तारीख को' }); await lk('dueclaim', { a: 300, how: 'UPI', ref: 'x' }); r = await lk('dueclaim', { a: 200, how: 'UPI', ref: '4123 9988' }); assert.equal(r.due, 522); assert.equal(r.log.filter(x => x.k === 'claim').length, 1); assert.deepEqual(r.log.filter(x => x.k === 'no').map(x => x.why), ['6 तारीख को'])
+    const d5 = new Date(Date.now() + 198e5 + 5 * 864e5).toISOString().slice(0, 10); await assert.rejects(async () => { const y = await lk('dueno', { by: '2099-01-01' }); if (y.err || !y.due) throw new Error('x') }); r = await lk('dueno', { by: d5 }); assert.equal(r.by, d5); assert.equal(r.log.filter(x => x.k === 'no')[0].by, d5)
     const w = (await recs()).find(x => x[0] === 'R' && x[2].k === 'claim')[2]; assert.deepEqual([w.a, w.ref, w.st], [200, '41239988', 'wait']); assert.equal((await call('dueok', { id: w.id, ok: true }, au(Z.t))).s, 404); assert.equal((await call('dueok', { id: w.id, ok: true })).s, 401)
     const two = await Promise.all([1, 2].map(() => call('dueok', { id: w.id, ok: true }, au(A.t)))); assert.deepEqual(two.map(x => x.s).sort(), [200, 409]); assert.equal((await lk('duesee')).due, 322); let R = await recs(); assert.deepEqual(R.filter(x => x[0] === 'K').map(x => [x[2].in, x[2].m]), [[200, 'UPI']]); assert.equal(R.find(x => x[1] === 'c1')[2].L[1].t, 'UPI मिला')
     await lk('dueclaim', { a: 50, how: 'नकद' }); const n = (await recs()).find(x => x[0] === 'R' && x[2].st === 'wait')[2]; await call('dueok', { id: n.id, ok: false }, au(A.t)); assert.equal((await lk('duesee')).due, 322)
@@ -158,4 +159,10 @@ test('पैसा या उधार: दुकान और ग्राह�
     /* सिर्फ़ बिक्री वाला कर्मचारी उधार बिल बनाए तो खाता रुके नहीं */
     const { okOp } = await import('../roles.mjs'), P = new Set(['sale']), e = [{ at: 1, t: 'सामान', ref: '', g: 5, r: 0 }]; assert.ok(okOp(P, { s: 'C', id: 'c9', k: 'p', set: { next: 'x', told: 1, lk: 'y' }, add: e }, {})); assert.ok(!okOp(P, { s: 'C', id: 'c9', k: 'p', set: { lk: 'y' } }, { lk: 'z' })); assert.ok(!okOp(P, { s: 'C', id: 'c9', k: 'p', set: { lim: 9 } }, {}))
   } finally { g.close() }
+})
+
+test('दुकान की UPI ID: एक बार डाली तो वेबसाइट और याद में भी, दूसरा गेटवे नहीं छिड़ता', async () => {
+  await call('admin/login', { pw: 'dukaan2027' }); const A = (await call('admin/add', { n: 'यूपीआई वाली', ph: '9876543260' })).shop, a = await call('join', { link: A.link, pin: 'dukaan48' }); let n = 1; const set = upi => call('sync', { cur: 0, ops: [{ n: n++, ch: [n === 2 ? { s: 'M', id: 'shop', k: 'n', d: { id: 'shop', upi: '' } } : null, { s: 'M', id: 'shop', k: 'p', set: { upi } }].filter(Boolean) }] }, au(a.tok))
+  let r = await set('naam@bank'); assert.deepEqual([r.pk, r.vpa], ['upi', 'naam@bank']); r = await set('naya@bank'); assert.equal(r.vpa, 'naya@bank'); assert.equal((await set('galat')).vpa, 'naya@bank'); assert.equal((await call('pay', {}, au(a.tok))).cfg.name, 'यूपीआई वाली')
+  await call('pay', { set: { kind: 'off' } }, au(a.tok)); r = await set('teesra@bank'); assert.deepEqual([r.pk, r.vpa], ['off', ''])
 })
