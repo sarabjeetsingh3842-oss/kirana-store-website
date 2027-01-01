@@ -162,4 +162,10 @@ test('सारी दुकानें मिटने के बाद: स�
   await add('amit', 'अमित'); r = await (await fetch(u + '/')).text(); assert.ok(r.includes('/d/kavya/') && r.includes('/d/amit/') && !r.includes('<स्टोर>')); assert.ok(!(await (await fetch(u + '/d/nahi')).text()).includes('/d/amit/'))
   s.closeAllConnections(); s.close(); await d.close()
 })
+test('भाव है पर स्टॉक कभी नहीं गिना: ऑर्डर हो सकता है, दुकान चाहे तो बंद करे', async () => {
+  const c = client('/d/sharma'); await item('u1', 'बिना गिनती', 'नग', 60, 0, { po: true }); await item('u2', 'गिना, खत्म', 'नग', 60, 0)
+const L = id => left(c, id), o = id => c('/api/orders', { name: 'ग', mobile: '9876543210', address: 'मकान 12, सदर बाज़ार', pin: '110006', mode: 'delivery', pay: 'cod', items: [{ id, q: 2 }] })
+  assert.equal(await L('u1'), 100); assert.equal(await L('u2'), 0); assert.ok((await o('u1')).b.order); assert.equal(await L('u1'), 100); assert.equal((await o('u2')).s, 409)
+  await q("update kirana_app.shops set web=web||'{\"needStock\":true}' where id='s2'"); assert.equal(await L('u1'), 0); assert.equal((await o('u1')).s, 409); await q("update kirana_app.shops set web=web-'needStock' where id='s2'")
+})
 test('CSV पढ़ना', () => assert.deepEqual(csv.parse('\uFEFFname;price\r\n"आटा; 5 किलो";265\r\n'), [{ name: 'आटा; 5 किलो', price: '265' }]))

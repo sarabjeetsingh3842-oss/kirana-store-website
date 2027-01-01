@@ -23,6 +23,7 @@ const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100
 const str = (v, max = 200) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, max)
 const num = v => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0 }
 export const mobile = v => { const d = String(v ?? '').replace(/[०-९]/g, c => c.charCodeAt(0) - 0x966).replace(/\D/g, '').replace(/^(0|91)(?=\d{10}$)/, ''); need(/^[6-9]\d{9}$/.test(d), 'e_mobile'); return d }
+const BUILD = (process.env.RENDER_GIT_COMMIT || '').slice(0, 7)
 const sha = s => crypto.createHash('sha256').update(s).digest('hex')
 const token = (n = 24) => crypto.randomBytes(n).toString('base64url')
 // एक ही जगह से बार-बार कोशिश रोकना
@@ -66,7 +67,10 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
     if (req.query.design) { const l = look(String(req.query.design), String(req.query.color || '')); s.design = l.k; s.color = l.c } // सॉफ्टवेयर में डिज़ाइन की झलक
     return s
   }
-  const goods = s => q('select id,name,al,cat,unit,loose,price,mrp,gst,about,ic,co,photo_v,left_q from kirana_app.web_products where shop=$1 order by id', [s.id])
+  // दुकान ने भाव भरा पर स्टॉक कभी नहीं गिना (po): ऑर्डर हो सकता है, दुकान स्वीकार करते समय पक्का करती है। web.needStock हो तो नहीं।
+  const WP = "select w.*, (r.d->>'po'='true' and kirana_app.n(r.d->>'st')<=0) as free_q from kirana_app.web_products w join kirana_app.recs r on r.shop=w.shop and r.s='P' and r.id=w.id where w.shop=$1", FREE = 100
+  const stock = (s, L) => L.map(p => p.free_q && s.web?.needStock !== true ? { ...p, left_q: FREE } : p)
+  const goods = async s => stock(s, await q(WP + ' order by w.id', [s.id]))
   const pub = p => ({ id: p.id, name: p.name, en: EN.get(p.name) || title(p.al), cat: CATS.includes(p.cat) ? p.cat : 'और सामान', unit: p.unit, price: r2(p.price), mrp: r2(p.mrp), left: p.left_q, icon: p.ic, color: p.co, img: p.photo_v == null ? null : `${encodeURIComponent(p.id)}?v=${p.photo_v}`, about: p.about, loose: p.loose, featured: DAILY.has(p.name) })
   const pubOrder = (o, p) => ({ id: o.id, no: o.no, name: o.name, mobile: o.ph, address: o.ad, pin: o.pin, mode: o.mode, slot: o.slot, pay: o.pay, paid: o.paid, ref: o.pay_ref, status: o.status, why: o.why, items: o.items.map(i => ({ id: i.id, name: i.n, unit: i.u, q: i.q, price: i.r, amt: i.amt, gst: Number(i.gst) || 0 })), sub: o.sub, ship: o.ship, total: o.total, note: o.note, created: o.at, photo: Number(o.proof) || 0, due: owes(o) && p ? p.kind === 'upi' ? { kind: 'upi', url: upiLink(p.cfg, o) } : { kind: p.kind } : null })
   const owes = o => o.pay === 'online' && !o.paid && ['accepted', 'packed', 'out'].includes(o.status)
@@ -96,7 +100,7 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
   // खुली हुई वेबसाइट इसी से जानती है कि सॉफ्टवेयर में कुछ बदला: छोटा जवाब, पूरी सूची नहीं
   api.get('/ver', async (req, res) => {
     const s = req.shop, [[o], [f], [p]] = await Promise.all([q('select max(rev) as r from kirana_app.orders where shop=$1', [s.id]), q('select count(*) as n, sum(v) as v from kirana_app.photos where shop=$1', [s.id]), q('select kind,cfg from kirana_app.pay where shop=$1', [s.id])])
-    res.set('Cache-Control', 'no-store').json({ v: sha(JSON.stringify([s.seq, s.n, s.ph, s.ad, s.gs, s.active, s.slug, s.web, o, f, p])).slice(0, 16) })
+    res.set('Cache-Control', 'no-store').json({ v: sha(JSON.stringify([s.seq, s.n, s.ph, s.ad, s.gs, s.active, s.slug, s.web, o, f, p])).slice(0, 16), b: BUILD })
   })
   api.get('/shop', async (req, res) => { const [s, ps, c] = await Promise.all([load(req), goods(req.shop), who(req)]); res.json({ shop: s, cats: CATS, products: ps.map(pub), me: me(c) }) })
   api.post('/claim', async (req, res) => { await claim(await mine(req), req.body.orders); res.json({ ok: true }) })
@@ -122,7 +126,7 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
       need(s.open, 'e_closed', 403); need(mode === 'delivery' ? s.delivery : mode === 'pickup' && s.pickup, 'e_mode'); need(pay === 'cod' ? s.cod : pay === 'online' && s.online, 'e_pay')
       const address = mode === 'delivery' ? str(b.address, 300) : '', pin = mode === 'delivery' ? str(b.pin, 6) : ''
       if (mode === 'delivery') { need(address.length >= 8, 'e_address'); need(/^[1-9]\d{5}$/.test(pin), 'e_pin'); const pins = s.pins.match(/\d{6}/g) || []; need(!pins.length || pins.includes(pin), 'e_area', 400, { pin }) }
-      const ps = new Map((await q('select * from kirana_app.web_products where shop=$1 and id=any($2::text[])', [row.id, [...want.keys()]])).map(p => [p.id, p])), items = []; let sub = 0
+      const ps = new Map(stock(row, await q(WP + ' and w.id=any($2::text[])', [row.id, [...want.keys()]])).map(p => [p.id, p])), items = []; let sub = 0
       for (const [id, n] of want) {
         const p = ps.get(id); need(p && p.left_q > 0, 'e_gone', 409, { name: p?.name || '' }); need(p.left_q >= n, 'e_left', 409, { name: p.name, n: p.left_q, unit: p.unit })
         need(p.loose ? Math.abs(n * 20 - Math.round(n * 20)) < 1e-9 : Number.isInteger(n), 'e_qty', 400, { name: p.name })

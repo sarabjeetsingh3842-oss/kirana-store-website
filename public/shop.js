@@ -28,7 +28,7 @@ function setQ(id, q) {
   if (q > p.left) { toast(t('only_left', { q: qty(p.left, p.unit) })); q = p.loose ? p.left : Math.floor(p.left) }
   if (q > 100) q = 100
   if (q <= 0) delete cart[id]; else cart[id] = q
-  store(K('kirana-cart'), cart); document.querySelectorAll(`[data-q="${CSS.escape(id)}"]`).forEach(e => { e.outerHTML = stepper(p, 'big' in e.dataset) }); bar(); count()
+  store(K('kirana-cart'), cart); document.querySelectorAll(`[data-q="${CSS.escape(id)}"]`).forEach(e => { e.outerHTML = stepper(p, 'big' in e.dataset) }); document.querySelectorAll(`[data-c="${CSS.escape(id)}"]`).forEach(e => e.classList.toggle('in', !!cart[id])); bar(); count()
 }
 const stepper = (p, big) => {
   const q = cart[p.id], a = `data-q="${esc(p.id)}" ${big ? 'data-big' : ''}`, name = nm(p)
@@ -37,8 +37,10 @@ const stepper = (p, big) => {
 }
 const off = p => p.mrp > p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0
 const url = p => u('/p/' + encodeURIComponent(p.id)), cat = c => '/c/' + encodeURIComponent(c)
-const card = p => `<article class="cd${p.left <= 0 ? ' no' : ''}" style="--c:${CC[p.cat]}"><a href="${url(p)}"><div class="pic">${art(p)}${off(p) >= 5 ? `<em class="of">${t('off', { n: off(p) })}</em>` : ''}</div><h3>${nm(p)}</h3></a><div class="cf"><p class="pr"><b>${money(p.price)}</b>${p.loose ? `<span>/${esc(un(p.unit))}</span>` : ''}${off(p) ? `<s>${money(p.mrp)}</s>` : ''}</p>${stepper(p)}</div></article>`
-const mini = p => `<div class="mi"><a href="${url(p)}" aria-label="${nm(p)}">${art(p)}</a><div><b>${nm(p)}</b><span>${money(p.price)}${p.loose ? '/' + esc(un(p.unit)) : ''}</span></div>${stepper(p)}</div>`
+// सामान पर कहीं भी टैप: झोले में। जानकारी का पेज छोटे (i) से खुलता है
+const tap = (p, x, c = '') => `<button type="button" class="tp ${c}" data-add="${esc(p.id)}" aria-label="${p.left > 0 ? t('add_a', { name: nm(p) }) : `${nm(p)}: ${t('no_stock')}`}">${x}</button>`, info = p => `<a class="nf" href="${url(p)}" aria-label="${nm(p)}">${ic('info', 20)}</a>`
+const card = p => `<article class="cd${p.left <= 0 ? ' no' : ''}${cart[p.id] ? ' in' : ''}" data-c="${esc(p.id)}" style="--c:${CC[p.cat]}">${tap(p, `<div class="pic">${art(p)}${off(p) >= 5 ? `<em class="of">${t('off', { n: off(p) })}</em>` : ''}</div><h3>${nm(p)}</h3>`)}${info(p)}<div class="cf"><p class="pr"><b>${money(p.price)}</b>${p.loose ? `<span>/${esc(un(p.unit))}</span>` : ''}${off(p) ? `<s>${money(p.mrp)}</s>` : ''}</p>${stepper(p)}</div></article>`
+const mini = p => `<div class="mi">${tap(p, art(p))}<div><b>${nm(p)}</b><span>${money(p.price)}${p.loose ? '/' + esc(un(p.unit)) : ''}</span></div>${stepper(p)}</div>`
 const pg = (L, key) => pager(L, key, card, { next: t('next'), prev: t('prev') })
 const inCat = c => { const L = P.filter(p => p.cat === c), ok = L.filter(p => p.left > 0); return [L, [...new Set([...ok.filter(p => p.featured), ...ok.filter(p => p.img || shot(p)), ...ok, ...L])]] }
 // शेल्फ़ की सूची: लैपटॉप पर किनारे, फ़ोन पर ऊपर
@@ -48,8 +50,9 @@ const fee = () => S.freeAbove ? t('free_above', { m: money(S.freeAbove) }) : S.d
 // ---------- ऊपर और नीचे ----------
 const langs = id => `<label class="lng" title="${t('language')}">${ic('globe', 21)}<span class="vh">${t('language')}</span><select id="${id}" data-lang>${Object.entries(LANGS).map(([k, n]) => `<option value="${k}" lang="${k}" ${k === lang ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
 function frame() {
+  const updb = `<button type="button" class="hb up" data-upd title="${t('upd')}" aria-label="${t('upd')}">${ic('upd', 21)}<span>${t('upd')}</span></button>`
   const nt = S.notice || (S.open || STATIC ? '' : t('preparing')), run = [nt && `<em>${esc(nt)}</em>`, `<b>${esc(S.name)}</b>`, esc(tag()), S.delivery ? fee() : t('self_pick'), `<b>${esc(S.name)}</b>`, S.hours && `${ic('clock', 16)}${esc(S.hours)}`, t('bad_change'), S.cod && t('pay_cod')].filter(Boolean).map(x => `<span>${x}</span>`).join('')
-  $('#hd').innerHTML = `${nt ? `<p class="vh" role="status">${esc(nt)}</p>` : ''}<div class="tick" aria-hidden="true"><div>${run}</div><div>${run}</div></div><div class="top">${link('/', 'lg', `${S.logo ? `<img class="lo0" src="${u('/img/' + esc(S.logo))}" alt="" width="44" height="44">` : `<img src="${ASSET}/icon.png" alt="" width="38" height="38">`}<span class="nmr"><b>${esc(S.name)}</b><b aria-hidden="true">${t('home_title')}</b><b aria-hidden="true">${esc(S.hours || t('bag_empty2'))}</b></span>`)}<form class="sr" role="search"><input name="q" type="search" placeholder="${t('search_ph')}" aria-label="${t('search')}" autocomplete="off"><button aria-label="${t('search')}">${ic('search')}</button></form>${langs('l1')}${STATIC ? '' : link('/account', 'hb ac', `${ic('user', 22)}<span>${ME ? esc(ME.name.split(' ')[0]) : t('login')}</span>`, `aria-label="${t('login')}"`)}${link('/cart', 'hb ct', `${ic('cart', 22)}<span>${t('bag')}</span><b class="cnt"></b>`, `aria-label="${t('bag')}"`)}</div>`
+  $('#hd').innerHTML = `${nt ? `<p class="vh" role="status">${esc(nt)}</p>` : ''}<div class="tick" aria-hidden="true"><div>${run}</div><div>${run}</div></div><div class="top">${link('/', 'lg', `${S.logo ? `<img class="lo0" src="${u('/img/' + esc(S.logo))}" alt="" width="44" height="44">` : `<img src="${ASSET}/icon.png" alt="" width="38" height="38">`}<span class="nmr"><b>${esc(S.name)}</b><b aria-hidden="true">${t('home_title')}</b><b aria-hidden="true">${esc(S.hours || S.name)}</b></span>`)}<form class="sr" role="search"><input name="q" type="search" placeholder="${t('search_ph')}" aria-label="${t('search')}" autocomplete="off"><button aria-label="${t('search')}">${ic('search')}</button></form>${STATIC ? '' : updb}${langs('l1')}${STATIC ? '' : link('/account', 'hb ac', `${ic('user', 22)}<span>${ME ? esc(ME.name.split(' ')[0]) : t('login')}</span>`, `aria-label="${t('login')}"`)}${link('/cart', 'hb ct', `${ic('cart', 22)}<span>${t('bag')}</span><b class="cnt"></b>`, `aria-label="${t('bag')}"`)}</div>`
   const info = [[S.address, 'store'], [S.hours, 'clock']].filter(x => x[0]).map(x => `<p>${ic(x[1], 20)}<span>${esc(x[0]).replace(/\n/g, '<br>')}</span></p>`).join('')
   $('#ft').innerHTML = `<div class="fi"><div class="f1"><p class="fb">${esc(S.name)}<i class="dot"></i></p><p class="ft">${esc(tag())}</p>${info}${S.whatsapp ? `<div class="bs"><a class="btn g" href="${wa(S.whatsapp, `नमस्ते ${S.name}`)}" target="_blank" rel="noopener">${ic('wa')}${t('whatsapp')}</a><a class="btn gl" href="tel:+91${esc(S.whatsapp)}">${ic('phone')}${t('call')}</a></div>` : ''}</div><nav aria-label="${t('items')}"><h2>${t('items')}</h2>${CATS.map(c => link(cat(c), '', esc(cn(c)))).join('')}</nav><nav aria-label="${t('shop_info')}"><h2>${t('shop_info')}</h2>${['about', 'delivery', 'returns', 'privacy', 'terms'].map(k => link('/' + k, '', t(k))).join('')}</nav></div><div class="f2"><p>© ${new Date().getFullYear()} ${esc(S.name)}${S.gstin ? `<span>GSTIN ${esc(S.gstin)}</span>` : ''}${S.fssai ? `<span>FSSAI ${esc(S.fssai)}</span>` : ''}</p>${langs('l2')}</div>`
   count()
@@ -66,6 +69,9 @@ const count = () => { const n = lines().length; document.querySelectorAll('.cnt'
 function bar() {
   const p = location.pathname.slice(BASE.length) || '/', s = sums(), on = x => x ? 'aria-current="page"' : ''
   $('#bar').innerHTML = `<nav aria-label="${t('shop_parts')}">${link('/', '', `${ic('home', 23)}<span>${t('shop')}</span>`, on(p === '/'))}${link(cat(CATS[0]), '', `${ic('shelf', 23)}<span>${t('items')}</span>`, on(/^\/[cp]\//.test(p)))}${link('/search', '', `${ic('search', 23)}<span>${t('search')}</span>`, on(p === '/search'))}${STATIC ? '' : link('/account', '', `${ic('user', 23)}<span>${t('login')}</span>`, on(p === '/account'))}${link('/cart', 'ct', `${ic('cart', 23)}<span>${s.n ? money(s.sub) : t('bag')}</span><b class="cnt"></b>`, on(/^\/(cart|checkout)/.test(p)))}</nav>`
+  // झोले में कुछ हो तो हर पेज पर नीचे: कुल और ऑर्डर का बटन। लैपटॉप पर खाली हो तो बताता है कि क्या करना है
+  const buy = !/^\/(cart|checkout|o\/|account)/.test(p); document.body.classList.toggle('buy', buy); document.body.classList.toggle('has', buy && !!s.n)
+  $('#go').innerHTML = !buy ? '' : s.n ? `${link('/cart', 'gs', `${ic('cart', 24)}<b>${t('n_items', { n: s.n })}</b><strong>${money(s.sub)}</strong><span>${t('see_bag')}</span>`)}${link('/checkout', 'btn y', `${t('checkout')}${ic('back', 20)}`)}` : `<p>${ic('cart', 24)}${t('bag_empty2')}</p>`
   count()
 }
 const closed = () => S.open || STATIC ? '' : `<p class="warn">${t('closed')}</p>`
@@ -204,6 +210,13 @@ document.addEventListener('click', async e => {
   const to = e.target.closest('[data-to]'); if (to) return $(to.dataset.to).scrollIntoView({ behavior: 'smooth' })
   const tb = e.target.closest('[data-tab]'); if (tb) { showTab(tb.dataset.tab); tb.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); return }
   const wk = e.target.closest('[data-walk]'); if (wk) return FI?.go(+wk.dataset.walk)
+  const ad = e.target.closest('[data-add]')
+  if (ad) {
+    const p = M.get(ad.dataset.add), q = cart[p.id] || 0; if (p.left <= 0 || !p.price) return toast(`${pn(p)}: ${t('no_stock')}`)
+    fly(ad); setQ(p.id, q ? q + step(p, q, 1) : p.loose ? Math.min(1, p.left) : 1); if (location.pathname === u('/cart')) { const y = scrollY; main.innerHTML = V.cart(); scrollTo(0, y) } else if (cart[p.id] !== q) toast(`✓ ${pn(p)}, ${qty(cart[p.id], p.unit)}`)
+    return
+  }
+  if (e.target.closest('[data-upd]')) { e.target.closest('[data-upd]').classList.add('go'); try { sessionStorage.setItem('kirana-upd', 1) } catch {} await Promise.all([location.href, ASSET + '/shop.js', ASSET + '/store.css', ASSET + '/pages.js', ASSET + '/motion.js', ASSET + '/film.js', ASSET + '/art.js', ASSET + '/i18n.js'].map(x => fetch(x, { cache: 'reload' }).catch(() => {}))); return location.reload() }
   const d = e.target.closest('button[data-d]')
   if (d) { const s = d.closest('[data-q]'), id = s.dataset.q, q = cart[id] || 0, p = M.get(id), dir = +d.dataset.d, host = s.parentElement; if (dir > 0) fly(s); setQ(id, q ? q + step(p, q, dir) : p.loose ? Math.min(1, p.left) : 1); if (location.pathname === u('/cart')) { const y = scrollY, ly = $('.ln')?.scrollTop || 0; main.innerHTML = V.cart(); scrollTo(0, y); const l = $('.ln'); if (l) l.scrollTop = ly; main.querySelector(`[data-q="${CSS.escape(id)}"] [data-d="${dir}"]`)?.focus() } else host.querySelector(`[data-q] [data-d="${dir}"], [data-q] button`)?.focus({ preventScroll: true }); return }
   const w = e.target.closest('[data-set]'); if (w) return setQ(w.dataset.id, +w.dataset.set)
@@ -269,13 +282,13 @@ setInterval(poll, 2000); document.addEventListener('visibilitychange', () => doc
 
 // सॉफ्टवेयर में भाव, स्टॉक, फ़ोटो या दुकान की जानकारी बदले तो खुली वेबसाइट भी अपने आप बदल जाए।
 // पेज सामने हो और ग्राहक कुछ कर रहा हो तभी पूछते हैं, ताकि पड़ा हुआ टैब सर्वर को जगाए न रखे।
-let ver = '', asking = false, asked = Date.now(), used = Date.now()
+let ver = '', build = '', asking = false, asked = Date.now(), used = Date.now()
 for (const e of ['pointermove', 'pointerdown', 'keydown', 'scroll']) addEventListener(e, () => { used = Date.now() }, { passive: true })
 async function fresh(now) {
   if (STATIC || !S || asking || document.hidden || (!now && Date.now() - asked < 12e3) || /[?&]design=/.test(location.search)) return
   asking = true; asked = Date.now()
   try {
-    const { v } = await call('/ver'); if (v === ver) return; const old = ver; ver = v; if (!old) return
+    const { v, b } = await call('/ver'); if (b && build && b !== build) $('.up')?.classList.add('new'); build ||= b; if (v === ver) return; const old = ver; ver = v; if (!old) return
     const s0 = JSON.stringify(S), p0 = JSON.stringify(P), look = S.design + S.color; await load(); const shopNew = JSON.stringify(S) !== s0; if (!shopNew && JSON.stringify(P) === p0) return
     const p = location.pathname.slice(BASE.length) || '/', typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)
     if (S.design + S.color !== look && !typing && p !== '/checkout') return location.reload()
@@ -297,4 +310,5 @@ try {
   if (!first && S.lang !== 'hi' && LANGS[S.lang]) await setLang(S.lang)
   const had = store(K('kirana-orders')) || []; if (ME && had.length && store(K('kirana-claim')) !== had[0]) { await call('/claim', { orders: had }).catch(() => {}); store(K('kirana-claim'), had[0]) }
   frame(); await go(); fresh(true)
+  try { if (sessionStorage.getItem('kirana-upd')) { sessionStorage.removeItem('kirana-upd'); toast(`✓ ${t('upd')} ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`) } } catch {}
 } catch (e) { main.innerHTML = `<div class="em"><h1>${has('not_open') ? t('not_open') : 'दुकान अभी नहीं खुली'}</h1><p>${esc(e.message)}</p><button class="btn k" id="rt">${has('retry') ? t('retry') : 'फिर कोशिश करें'}</button></div>`; $('#rt').addEventListener('click', () => location.reload()) }

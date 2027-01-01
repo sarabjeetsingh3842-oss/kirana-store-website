@@ -12,14 +12,14 @@ export function motion() {
   }, { passive: true })
   document.addEventListener('pointerdown', e => {
     if (calm.matches) return; const c = e.target.closest?.(HOT); if (c && e.pointerType !== 'mouse') { c.classList.add('hot'); setTimeout(() => c.classList.remove('hot'), 900) }
-    const b = e.target.closest?.('.btn,.st button,.tl,.tabs button,.rl a,#bar a,.walk button,.pgc button,.gb'); if (!b || b.disabled) return
+    const b = e.target.closest?.('.btn,.tp,.st button,.tl,.tabs button,.rl a,#bar a,.walk button,.pgc button,.gb'); if (!b || b.disabled) return
     const r = b.getBoundingClientRect(), i = document.createElement('i'), s = Math.max(r.width, r.height) * 2.2; i.className = 'rp'; i.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`; b.append(i); setTimeout(() => i.remove(), 620)
   }, { passive: true })
 }
 /** पेज बदलते समय सामान की फ़ोटो उड़कर बड़े पेज पर बैठती है */
 export function swap(a, open) {
   if (!document.startViewTransition || calm.matches) return open()
-  const im = a.closest('.cd,.mi')?.querySelector('.pic img,a>img'), goes = im && /\/p\//.test(a.pathname); if (goes) im.style.viewTransitionName = 'hero'
+  const im = a.closest('.cd,.mi')?.querySelector('.pic img,.tp>img'), goes = im && /\/p\//.test(a.pathname); if (goes) im.style.viewTransitionName = 'hero'
   const v = document.startViewTransition(async () => { if (goes) im.style.viewTransitionName = ''; await open(); const s = goes && document.querySelector('.stage .tilt>*'); if (s) { s.style.viewTransitionName = 'hero'; s.style.animation = 'none' } })
-  v.finished.finally(() => { const s = document.querySelector('.stage .tilt>*'); if (s) s.style.viewTransitionName = '' }).catch(() => {})
+  v.ready.catch(() => {}); v.finished.finally(() => { const s = document.querySelector('.stage .tilt>*'); if (s) s.style.viewTransitionName = '' }).catch(() => {})
 }
