@@ -51,3 +51,7 @@ create or replace view kirana_app.web_products as
     (select v from kirana_app.photos f where f.shop = r.shop and f.p = r.id) as photo_v,
     greatest(0, kirana_app.n(r.d->>'st') - coalesce((select sum(kirana_app.n(i->>'q')) from kirana_app.orders o, jsonb_array_elements(o.items) i where o.shop = r.shop and o.status in ('new','accepted','packed','out') and i->>'id' = r.id), 0)) as left_q
   from kirana_app.recs r where r.s = 'P' and r.d is not null and kirana_app.n(r.d->>'sell') > 0 and coalesce(r.d->>'hide','') <> 'true';
+
+-- सामान पहुँचाने की फ़ोटो। proof = 0 मतलब नहीं है, वरना फ़ोटो का संस्करण। फ़ोटो APP/proof/<ऑर्डर id> पर है।
+alter table kirana_app.orders add column if not exists proof bigint not null default 0;
+create table if not exists kirana_app.proofs(ord text primary key references kirana_app.orders(id), type text not null, data bytea not null, at timestamptz not null default now());
