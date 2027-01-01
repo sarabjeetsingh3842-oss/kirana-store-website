@@ -1,0 +1,33 @@
+# चालू वेबसाइट की जाँच, असली ब्राउज़र से: बाँटने वाले लिंक दुकान तक पहुँचते हैं या नहीं
+name: live
+on:
+  workflow_dispatch:
+    inputs:
+      shops:
+        description: दुकानों के नाम (लिंक वाले), खाली जगह देकर
+        default: om-guru
+  push:
+    branches: [main]
+    paths: [links/**, .github/workflows/live.yml]
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - env:
+          SHOPS: ${{ inputs.shops || 'om-guru' }}
+        run: |
+          npm init -y >/dev/null && npm i playwright-core >/dev/null 2>&1
+          cat > t.mjs <<'X'
+          import { chromium } from 'playwright-core'
+          const b = await chromium.launch({ channel: 'chrome' }), L = process.env.SHOPS.split(/\s+/).filter(x => /^[\w-]+$/.test(x)); let bad = 0
+          const go = async (u, want, sel) => { const p = await b.newPage(), t = Date.now(), codes = []; p.on('response', r => r.request().isNavigationRequest() && codes.push(r.status())); try { await p.goto(u); await p.waitForURL(want, { timeout: 120000 }); await p.waitForSelector(sel, { timeout: 30000 }); console.log('OK  ', u, codes.join('>'), (Date.now() - t) / 1000 + 's', await p.title()) } catch (e) { bad++; console.log('FAIL', u, codes.join('>'), p.url(), e.message.split('\n')[0]) } await p.close() }
+          for (const s of L) await go('https://kirana-online-shop.onrender.com/d/' + s, /kirana-store-website-as38.*\/d\//, '.film, .cd, main h1')
+          await go('https://kirana-online-shop.onrender.com/', /kirana-store-website-as38/, '.film, .cd, main h1')
+          await go('https://kirana-online-admin.onrender.com/', /kirana-app-fk0k.*\/admin/, 'input')
+          await go('https://kirana-online-app.onrender.com/', /kirana-app-fk0k/, 'input, button')
+          await b.close(); process.exit(bad ? 1 : 0)
+          X
+          node t.mjs
