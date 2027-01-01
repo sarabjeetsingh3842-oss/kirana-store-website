@@ -71,3 +71,6 @@ create index if not exists due_pay_open on kirana_app.due_pay(shop, c) where not
 -- उधार वाले ग्राहक के फ़ोन पर बाकी की सूचना
 create table if not exists kirana_app.due_push(endpoint text primary key, shop text not null references kirana_app.shops(id) on delete cascade, c text not null, sub jsonb not null, at timestamptz not null default now());
 create index if not exists due_push_c on kirana_app.due_push(shop, c);
+
+-- मिटाई हुई दुकानों के डिवाइस। सिर्फ़ उनकी चाबी का sha256, और कुछ नहीं।
+create table if not exists kirana_app.gone(tok text primary key, at timestamptz not null default now());

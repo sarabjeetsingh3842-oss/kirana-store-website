@@ -1,5 +1,6 @@
 // किराना ऐप का सर्वर: एडमिन, दुकानों के लिंक, और हर दुकान का अलग हिसाब।
 // नियम: हर दुकान का डेटा सिर्फ़ उसी दुकान के डिवाइस की चाबी से खुलता है। दुकान की ID हमेशा चाबी से निकलती है, कभी अनुरोध से नहीं।
+import { copy, tally, wipe } from './wipe.mjs'
 import http from 'node:http'
 import { createHash, pbkdf2, randomBytes, timingSafeEqual } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
@@ -78,6 +79,14 @@ const ADMIN_IN = {
   async active(b) { await Q('update kirana_app.shops set active=$2 where id=$1', [String(b.id), b.on === true]); return { shop: await one(b.id) } },
   /** PIN भूले या फ़ोन खोया: पुराना लिंक, PIN और सारे डिवाइस बंद। हिसाब वही रहता है। */
   async relink(b) { await tx(async q => { await q('update kirana_app.shops set link=$2,pin=null,pinv=pinv+1,fails=0,until=null,sent=null where id=$1', [String(b.id), newLink()]); await q('update kirana_app.devices set off=true where shop=$1', [String(b.id)]); await q('delete from kirana_app.staff_links where shop=$1', [String(b.id)]) }); return { shop: await one(b.id) } },
+  async copy(b) { const ids = b.all === true ? null : [String(b.id)]; if (ids) await one(ids[0]); return copy(Q, ids) },
+  async tally(b) { const ids = b.all === true ? null : [String(b.id)]; if (ids) await one(ids[0]); return tally(Q, ids) },
+  /** हमेशा के लिए मिटाना। एडमिन का पासवर्ड दोबारा लगता है, ताकि खुले फ़ोन से कोई और न मिटा दे। */
+  async wipe(b, req) {
+    limit(req, 'login', 10); const ids = b.all === true ? null : [String(b.id ?? '')]; if (ids) await one(ids[0]); const [a] = await Q('select * from kirana_app.admin'); locked(a)
+    if (!await samePin(String(b.pw ?? ''), { h: a.pw, s: a.salt })) { await Q('update kirana_app.admin set fails=fails+1, until=$1', [wait(a.fails + 1)]); throw new Err(403, 'पासवर्ड गलत है। कुछ नहीं मिटा।') }
+    await Q('update kirana_app.admin set fails=0, until=null'); return tx(q => wipe(q, ids))
+  },
 }
 
 /* दुकान */
@@ -98,7 +107,7 @@ const info = s => ({ id: s.id, n: s.n, ph: s.ph, ad: s.ad, gs: s.gs, lang: s.web
 const { SHOP: ON, ADMIN: ONA, giveSlug, fixSlugs, fixDesign, startRing, photo, proof, base, siteOf, due, waReal } = online({ Q, tx, Err, txt, limit, device: req => device(req).then(async d => { const [s] = await Q('select active from kirana_app.shops where id=$1', [d.shop]); if (!s.active) throw new Err(403, 'यह दुकान अभी बंद है। एडमिन से बात करें।'); return d }) })
 Object.assign(ADMIN_IN, ONA)
 const bearer = req => /^Bearer ([\w-]{43})$/.exec(req.headers.authorization ?? '')?.[1]
-async function device(req, q = Q) { const t = bearer(req), [d] = t ? await q('select * from kirana_app.devices where tok=$1', [sha(t)]) : []; if (!d || d.off) throw new Err(401, 'इस डिवाइस का लिंक बदल गया है। एडमिन का नया लिंक खोलें।'); return Object.assign(d, await roleOf(d, q)) }
+async function device(req, q = Q) { const t = bearer(req), [d] = t ? await q('select * from kirana_app.devices where tok=$1', [sha(t)]) : []; if (!d && t && (await q('select 1 from kirana_app.gone where tok=$1', [sha(t)])).length) throw new Err(401, 'एडमिन ने यह दुकान मिटा दी है।', { gone: true }); if (!d || d.off) throw new Err(401, 'इस डिवाइस का लिंक बदल गया है। एडमिन का नया लिंक खोलें।'); return Object.assign(d, await roleOf(d, q)) }
 /** नए डिवाइस की चाबी और नंबर। वही डिवाइस दोबारा जुड़े तो उसका नंबर वही रहता है। */
 async function seat(q, s, b, staff) {
   const tok = rnd(32), [old] = b.prev ? await q('select * from kirana_app.devices where tok=$1 and shop=$2 and staff is not distinct from $3', [sha(b.prev), s.id, staff]) : []; let no = old?.no

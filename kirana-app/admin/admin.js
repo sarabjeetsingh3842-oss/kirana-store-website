@@ -67,12 +67,21 @@ const tabH = l => `<div class="tabs" role="tablist">${l.map(x => `<button type="
 function detail(s, at = 0) {
   const c = chip(s), d = sheet(`<div class="col"><div class="hd"><h2>${esc(s.n)}</h2><button type="button" class="sm" data-x>बंद करें</button></div><p><span class="chip ${c[0]}">${c[1]}</span>${s.dev ? `<span class="mu"> ${s.dev} डिवाइस पर</span>` : ''}${s.orders ? `<span class="mu">, ${s.orders} ऑनलाइन ऑर्डर</span>` : ''}</p>${tabH(['प्रोफ़ाइल', 'वेबसाइट', 'पेमेंट'])}</div>`)
   tabs(d, [async box => {
-    box.innerHTML = `<form>${FIELDS(s)}<p class="mu">ऑनलाइन ऑर्डर इसी WhatsApp नंबर पर और दुकान के ऐप में आएँगे।</p><p class="er" role="alert"></p><button class="pri" type="submit">सेव करें</button></form><hr><button type="button" id="rl">पासवर्ड भूल गए या फ़ोन खो गया? नया लिंक बनाएँ</button><button type="button" id="ac" class="${s.active ? 'red' : 'wag'}">${s.active ? 'यह दुकान बंद करें' : 'यह दुकान फिर चालू करें'}</button><p class="mu">बंद करने पर नया बिल और नया ऑर्डर नहीं बनेगा। पुराना हिसाब मिटेगा नहीं।</p>`
+    box.innerHTML = `<form>${FIELDS(s)}<p class="mu">ऑनलाइन ऑर्डर इसी WhatsApp नंबर पर और दुकान के ऐप में आएँगे।</p><p class="er" role="alert"></p><button class="pri" type="submit">सेव करें</button></form><hr><button type="button" id="rl">पासवर्ड भूल गए या फ़ोन खो गया? नया लिंक बनाएँ</button><button type="button" id="ac" class="${s.active ? 'red' : 'wag'}">${s.active ? 'यह दुकान बंद करें' : 'यह दुकान फिर चालू करें'}</button><p class="mu">बंद करने पर नया बिल और नया ऑर्डर नहीं बनेगा। पुराना हिसाब मिटेगा नहीं।</p><button type="button" id="del" class="red">यह दुकान हमेशा के लिए मिटाएँ</button><div id="dbx"></div>`
+    box.querySelector('#del').addEventListener('click', e => { e.target.remove(); wipeF(box.querySelector('#dbx'), { id: s.id }, () => { shops = shops.filter(x => x.id !== s.id); list(); d.close() }) })
     const f = box.querySelector('form'); wire(f); run(f, async v => { s = put((await api('edit', { ...v, id: s.id })).shop); d.querySelector('h2').textContent = s.n; note(box, 'सेव हो गया') })
     const sure = (b, t, go) => b.addEventListener('click', async () => { if (!b.dataset.y) { b.dataset.y = 1; b.textContent = t; return } b.disabled = true; try { await go() } catch (x) { f.querySelector('.er').textContent = x.message; b.disabled = false } })
     sure(box.querySelector('#rl'), 'पक्का? पुराना लिंक और पासवर्ड बंद हो जाएगा। फिर दबाएँ', async () => share(put((await api('relink', { id: s.id })).shop)))
     sure(box.querySelector('#ac'), s.active ? 'पक्का? बंद करने के लिए फिर दबाएँ' : 'चालू करने के लिए फिर दबाएँ', async () => { put((await api('active', { id: s.id, on: !s.active })).shop); d.close() })
   }, box => webForm(box, s), box => payForm(box, s.id)], at)
+}
+/** मिटाने से पहले साफ़ दिखाओ कि क्या जाएगा, और एडमिन का पासवर्ड माँगो */
+async function wipeF(box, w, done) {
+  box.innerHTML = '<p class="mu">खुल रहा है...</p>'; let n; try { n = await api('tally', w) } catch (e) { box.innerHTML = `<p class="er">${esc(e.message)}</p>`; return }
+  box.innerHTML = `<form class="dz"><b>यह सब हमेशा के लिए मिट जाएगा, वापस नहीं आएगा:</b><ul>${[w.all && ['दुकानें', n.shops], ['सामान', n.items], ['बिल', n.bills], ['उधार वाले ग्राहक', n.khata], ['ऑनलाइन ऑर्डर', n.orders]].filter(Boolean).map(([l, v]) => `<li><span>${l}</span>: <b data-raw>${v}</b></li>`).join('')}</ul><p>${w.all ? 'सारी दुकानों के लिंक और वेबसाइट बंद हो जाएँगे।' : 'दुकान का लिंक और उसकी वेबसाइट भी बंद हो जाएगी।'} आपका एडमिन पासवर्ड, आपकी जानकारी और सेटिंग नहीं मिटेगी।</p><button type="button" id="cp">पहले कॉपी डाउनलोड करें</button><p class="mu">इस फ़ाइल में ग्राहकों के नाम और नंबर हैं। इसे अपने पास ही रखें।</p>${PW('pw', 'पक्का करने के लिए अपना एडमिन पासवर्ड डालें', 'current-password')}<p class="er" role="alert"></p><button class="red" type="submit">हाँ, हमेशा के लिए मिटाएँ</button></form>`
+  box.firstChild.scrollIntoView({ block: 'end' })
+  box.querySelector('#cp').addEventListener('click', async e => { const b = e.target; b.disabled = true; try { const u = URL.createObjectURL(new Blob([JSON.stringify(await api('copy', w))], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = `kirana-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000); b.textContent = 'कॉपी डाउनलोड हो गई' } catch (x) { box.querySelector('.er').textContent = x.message } b.disabled = false })
+  run(box.querySelector('form'), async v => { await api('wipe', { ...w, pw: v.pw }); done(box) })
 }
 /* एडमिन की अपनी जानकारी: पहले से भरी आती है, बदली जा सकती है */
 const mine = () => { const e = $('#me'); if (!e) return; const c = [me.ph && '+91 ' + me.ph, me.em, me.gs && 'GST ' + me.gs].filter(Boolean); e.innerHTML = me.n || me.firm ? `<span class="g"><b data-raw>${esc(me.firm || me.n)}</b>${me.firm && me.n ? `<span data-raw>${esc(me.n)}</span>` : ''}<small data-raw>${c.map(esc).join(' · ')}</small>${me.ad ? `<small data-raw>${esc(me.ad)}</small>` : ''}</span><button type="button" class="sm" id="med">बदलें</button>` : '<span class="g"><b>मेरी जानकारी</b><small>अपना नाम, फर्म और WhatsApp नंबर डालें।</small></span><button type="button" class="sm pri" id="med">भरें</button>'; $('#med').addEventListener('click', meForm) }
@@ -83,7 +92,7 @@ function meForm() {
 /* एक बार की सेटिंग: डोमेन, ग्राहक का Google लॉगिन और WhatsApp Business */
 const TPLS = [['kirana_new_order', 'नया ऑनलाइन ऑर्डर {{1}}, ग्राहक {{2}}, रकम {{3}}। किराना ऐप खोलकर स्वीकार करें।'], ['kirana_order_accepted', 'नमस्ते जी, {{1}} ने आपका ऑर्डर {{2}} स्वीकार कर लिया है। आपका बिल {{3}} का है। बिल देखने और पेमेंट के लिए यहाँ दबाएँ: {{4}} धन्यवाद।'], ['kirana_order_delivered', 'नमस्ते जी, {{1}} ने आपका ऑर्डर {{2}} पहुँचा दिया है। सामान की फ़ोटो और बिल यहाँ देखें: {{3}} धन्यवाद।'], ['kirana_khata_update', 'नमस्ते जी, {{1}} के खाते में बदलाव: {{2}}। {{3}}। पूरा हिसाब और पेमेंट यहाँ: {{4}} धन्यवाद।'], ['kirana_khata_shop', 'उधार खाता, ग्राहक {{1}}: {{2}}। {{3}}। किराना ऐप में देखें।']]
 function settings() {
-  const d = sheet(`<div class="col"><div class="hd"><h2>सेटिंग</h2><button type="button" class="sm" data-x>बंद करें</button></div>${tabH(['Gmail लॉगिन', 'WhatsApp', 'डोमेन'])}</div>`)
+  const d = sheet(`<div class="col"><div class="hd"><h2>सेटिंग</h2><button type="button" class="sm" data-x>बंद करें</button></div>${tabH(['Gmail लॉगिन', 'WhatsApp', 'डोमेन', 'सब मिटाएँ'])}</div>`)
   const step = l => `<ol>${l.map(x => `<li>${x}</li>`).join('')}</ol>`, code = t => `<code data-raw>${esc(t)}</code>`
   const domain = async box => {
     const c = await api('site'), host = c.site.replace('https://', ''), v = host.replace('.onrender.com', '')
@@ -108,7 +117,7 @@ ${tr ? `<b>Meta में एक बार के कदम</b>${step(['<a targe
       const t = box.querySelector('.ts'); if (t) run(t, async v => { await api('wa', { test: v.test }); t.querySelector('.er').textContent = ''; t.querySelector('.st')?.remove(); const e = document.createElement('p'); e.className = 'st ok'; e.textContent = 'संदेश भेज दिया'; t.append(e) })
       box.querySelector('#wo')?.addEventListener('click', async () => { await api('wa', { off: true }); w = await api('wa'); draw() })
     }; draw()
-  }, domain])
+  }, domain, box => wipeF(box, { all: true }, b => { shops = []; list(); b.innerHTML = '<p class="st ok">सारी दुकानें और उनका डेटा मिट गया। अब नई दुकानें जोड़ें।</p>' })])
 }
 async function main() {
   [{ shops, app: appAt }, me] = await Promise.all([api('list'), api('me')])
