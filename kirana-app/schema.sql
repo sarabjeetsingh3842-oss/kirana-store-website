@@ -67,3 +67,7 @@ alter table kirana_app.devices add column if not exists staff text;
 create index if not exists recs_due on kirana_app.recs((d->>'lk')) where s = 'C';
 create table if not exists kirana_app.due_pay(link text primary key, shop text not null references kirana_app.shops(id), c text not null, kind text not null, url text not null, amt numeric(12,2) not null, over boolean not null default false, at timestamptz not null default now());
 create index if not exists due_pay_open on kirana_app.due_pay(shop, c) where not over;
+
+-- उधार वाले ग्राहक के फ़ोन पर बाकी की सूचना
+create table if not exists kirana_app.due_push(endpoint text primary key, shop text not null references kirana_app.shops(id) on delete cascade, c text not null, sub jsonb not null, at timestamptz not null default now());
+create index if not exists due_push_c on kirana_app.due_push(shop, c);

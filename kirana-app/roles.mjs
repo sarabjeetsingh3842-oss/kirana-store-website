@@ -48,7 +48,7 @@ export function okOp(p             , o    , old                        )        
   if (o.s === 'P') return !o.add && inc.every(k => k === 'st') && (!set.length || hasAny(p, 'add', 'buy'))
   if (inc.length) return false
   if (o.s === 'M') return o.id === 'shop' && !o.add && set.every(k => PRN.includes(k)) && hasAny(p, 'sale', 'label')
-  if (o.s === 'C') return ledOK(p, o.add) && !set.includes('L') && (p.has('khata') || set.every(k => k === 'next'))
+  if (o.s === 'C') return ledOK(p, o.add) && !set.includes('L') && (p.has('khata') || set.every(k => k === 'next' || k === 'told' || k === 'lk' && !old?.lk))
   if (o.s === 'V') return p.has('buy') && !set.includes('L')
   return o.s === 'B' && !o.add && p.has('ret') && set.every(k => k === 'it' || k === 'back')
 }

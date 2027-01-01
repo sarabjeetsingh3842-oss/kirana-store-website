@@ -142,3 +142,20 @@ test('उधार का पेज: देखना, UPI, जवाब, गे�
     R = await recs(); assert.equal(R.find(x => x[1] === 'c1')[2].L.at(-1).t, 'Razorpay से मिला'); assert.equal(R.filter(x => x[0] === 'K').length, 2); assert.ok(!JSON.stringify(r).includes('gupt')); assert.equal((await fetch(B + '/u/' + t)).status, 200); assert.match((await fetch(B + '/u/due.js')).headers.get('content-type'), /javascript/)
   } finally { g.close() }
 })
+
+test('पैसा या उधार: दुकान और ग्राहक दोनों को बाकी का संदेश', async () => {
+  const { createServer } = await import('node:http'); const got = []; const g = createServer((r, w) => { let b = ''; r.on('data', x => b += x).on('end', () => { const j = b && JSON.parse(b); if (j) got.push(j); w.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(r.method === 'GET' ? { display_phone_number: '+1 555-010-2030', id: '1' } : { messages: [{ id: 'm' }] })) }) }).listen(4699)
+  try {
+    await call('admin/login', { pw: 'dukaan2027' }); const A = (await call('admin/add', { n: 'बाकी वाली', ph: '9876543250' })).shop, a = await call('join', { link: A.link, pin: 'dukaan48' }), now = Date.now(), K = 'T'.repeat(60), T = 'm'.repeat(24), wait = async n => { for (let i = 0; i < 60 && got.length < n; i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 120)) }; let n = 1
+    const own = ch => call('sync', { cur: 0, ops: [{ n: n++, ch: [ch] }] }, au(a.tok)), C = r => r.recs.find(x => x[1] === 'c9')[2]
+    await own({ s: 'C', id: 'c9', k: 'n', d: { id: 'c9', n: 'तरन', ph: '9811111119', ad: '', lim: 1000, rem: 0, next: '', lk: T, L: [{ at: now - 9e8, t: 'सामान', ref: '', g: 522, r: 0 }] } })
+    await call('admin/wa', { set: { id: '123456789012', token: K, trial: true, shops: [A.id] } }); const pay = (r, t) => own({ s: 'C', id: 'c9', k: 'p', set: { told: now - 1 }, add: [{ at: Date.now(), t, ref: '', g: 0, r }] })
+    await pay(1, 'नकद मिला'); await wait(1); assert.equal(got.length, 0); await call('wahi', { hi: true }, au(a.tok)); const r = await pay(1, 'नकद मिला'); assert.equal(r.wa, false); await wait(1); assert.equal(got.length, 1); assert.equal(got[0].to, '919876543250'); assert.match(got[0].text.body, /तरन: ₹1 आए, नकद से\nअब ₹520 बाकी/)
+    got.length = 0; await call('admin/wa', { set: { id: '123456789012', token: K } }); await own({ s: 'C', id: 'c9', k: 'p', add: [{ at: Date.now(), t: 'सामान', ref: 'बिल 7', g: 80, r: 0 }] }); await wait(2); assert.deepEqual(got.map(x => [x.to, x.template.name]).sort(), [['919811111119', 'kirana_khata_update'], ['919876543250', 'kirana_khata_shop']]); const v = got.find(x => x.to.endsWith('119')).template.components[0].parameters.map(x => x.text); assert.deepEqual(v.slice(1, 3), ['₹80 उधार लिखा गया', 'अब ₹600 बाकी']); assert.ok(v[3].endsWith('/u/' + T))
+    const z = await call('sync', { cur: 0, ops: [] }, au(a.tok)); assert.equal(z.wa, true); assert.equal(C(z).L.length, 4); assert.equal(C(z).told, Math.max(...C(z).L.map(x => x.at)))
+    assert.match((await call('duepush', { t: T })).key, /^[\w-]{80,}$/); assert.equal((await call('duepush', { t: T, sub: { endpoint: 'https://evil.test/x', keys: {} } })).s, 400); assert.equal((await call('duepush', { t: T, sub: { endpoint: 'https://fcm.googleapis.com/x', keys: { p256dh: 'p'.repeat(87), auth: 'a'.repeat(22) } } })).s, 200); assert.equal((await q('select c from kirana_app.due_push')).length, 1); assert.match((await fetch(B + '/u/sw.js')).headers.get('content-type'), /javascript/)
+    await call('admin/wa', { off: true })
+    /* सिर्फ़ बिक्री वाला कर्मचारी उधार बिल बनाए तो खाता रुके नहीं */
+    const { okOp } = await import('../roles.mjs'), P = new Set(['sale']), e = [{ at: 1, t: 'सामान', ref: '', g: 5, r: 0 }]; assert.ok(okOp(P, { s: 'C', id: 'c9', k: 'p', set: { next: 'x', told: 1, lk: 'y' }, add: e }, {})); assert.ok(!okOp(P, { s: 'C', id: 'c9', k: 'p', set: { lk: 'y' } }, { lk: 'z' })); assert.ok(!okOp(P, { s: 'C', id: 'c9', k: 'p', set: { lim: 9 } }, {}))
+  } finally { g.close() }
+})

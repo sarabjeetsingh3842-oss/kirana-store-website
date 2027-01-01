@@ -103,6 +103,12 @@ export function online({ Q, tx, Err, txt, device, limit }) {
     const r = await fetch(`${GRAPH}/${c.id}/messages`, { method: 'POST', signal: AbortSignal.timeout(20000), headers: { Authorization: 'Bearer ' + unseal(c.sec).token, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: '91' + ph, type: 'template', template: { name, language: { code: 'hi' }, components: [{ type: 'body', parameters: vals.map(v => ({ type: 'text', text: String(v).replace(/\s+/g, ' ').slice(0, 300) || '-' })) }] } }) })
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error?.message ?? 'WhatsApp ' + r.status) } return true
   }
+  /** फ्री ट्रायल: दुकानदार ने पिछले 24 घंटे में Hi भेजा हो तो उधार का हाल भी उसके WhatsApp पर */
+  async function waShop(shop, ph, body) {
+    const c = await waConf(); if (!c?.trial || !KEY || !c.shops.includes(shop)) return false; const [h] = await Q('select v from kirana_app.conf where k=$1', ['wa_hi:' + shop]); if (!h || Date.now() - h.v.at > 864e5) return false
+    return quiet(graph(c.id + '/messages', unseal(c.sec).token, { messaging_product: 'whatsapp', recipient_type: 'individual', to: '91' + ph, type: 'text', text: { body } }).then(() => true))
+  }
+  const waReal = async () => { const c = await waConf(); return !!c && !c.trial && !!KEY }
   const quiet = p => p.catch(e => { console.error('whatsapp', e.message); return false })
 
   /** नया ऑर्डर: एक बार तुरंत, फिर 3 और 10 मिनट पर याद, जब तक दुकानदार जवाब न दे */
@@ -133,7 +139,7 @@ export function online({ Q, tx, Err, txt, device, limit }) {
   const pic = b => { const x = Buffer.from(String(b.data ?? ''), 'base64'), h = x.subarray(0, 12).toString('latin1'), type = h.startsWith('\xff\xd8') ? 'image/jpeg' : h.startsWith('RIFF') && h.endsWith('WEBP') ? 'image/webp' : h.startsWith('\x89PNG') ? 'image/png' : ''; need(type && x.length < 4e5, 'फ़ोटो सही नहीं है'); return { x, type } }
   /** कर्मचारी के फ़ोन पर वही चले जो उसके रोल में है। d.p न हो तो मालिक का डिवाइस है। */
   const may = async (req, ...k) => { const d = await device(req); need(!d.p || k.some(x => d.p.has(x)), 'यह काम आपके रोल में नहीं है', 403); return d }
-  const due = dues({ Q, tx, Err, txt, limit, may, push, money, unseal, LINK_APP })
+  const due = dues({ Q, tx, Err, txt, limit, may, push, money, unseal, LINK_APP, keys, HOSTS, SITE, waSend: (...a) => quiet(waSend(...a)), waShop })
   const SHOP = {
     ...due.SHOP,
     async web(b, req) { const d = await may(req, 'web'); return b.set ? saveWeb(d.shop, b.set) : webGet(d.shop) },
@@ -142,7 +148,7 @@ export function online({ Q, tx, Err, txt, device, limit }) {
     async orders(b, req) {
       const d = await may(req, 'ord'), rev = Number.isSafeInteger(b.rev) ? Math.max(0, b.rev) : 0
       const l = rev ? await Q('select * from kirana_app.orders where shop=$1 and rev > $2 order by rev limit 300', [d.shop, rev]) : await Q(`select * from (select * from kirana_app.orders where shop=$1 and (status in ('new','accepted','packed','out') or at > now() - interval '30 days') order by (status in ('new','accepted','packed','out')) desc, at desc limit 500) x order by rev`, [d.shop])
-      return { orders: l.filter(o => !d.p || d.p.has('ordok') || !['new', 'rejected'].includes(o.status)).map(out), rev: l.length ? +l.at(-1).rev : rev, no: d.no }
+      return { orders: l.filter(o => !d.p || d.p.has('ordok') || !['new', 'rejected'].includes(o.status)).map(out), rev: l.length ? +l.at(-1).rev : rev, no: d.no, seq: +(await Q('select seq from kirana_app.shops where id=$1', [d.shop]))[0].seq }
     },
     async order(b, req) {
       const to = String(b.to ?? ''), d = await may(req, ['packed', 'out', 'done'].includes(to) ? 'ord' : 'ordok')
@@ -211,5 +217,5 @@ export function online({ Q, tx, Err, txt, device, limit }) {
   }
   const photo = async (shop, p) => (await Q('select type, data, v from kirana_app.photos where shop=$1 and p=$2', [shop, p]))[0]
   const proof = async id => (await Q('select type, data from kirana_app.proofs where ord=$1', [id]))[0]
-  return { due, SHOP, ADMIN, giveSlug, fixSlugs, fixDesign, startRing, photo, proof, base, siteOf }
+  return { due, waReal, SHOP, ADMIN, giveSlug, fixSlugs, fixDesign, startRing, photo, proof, base, siteOf }
 }

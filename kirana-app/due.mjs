@@ -2,6 +2,7 @@
 // हर जवाब दुकान के 'R' रिकॉर्ड में जाता है, इसलिए हिस्ट्री हर डिवाइस पर और बिना नेट भी दिखती है।
 import { randomBytes } from 'node:crypto'
 import QR from 'qrcode'
+import webpush from 'web-push'
 const r2 = n => Math.round((n + Number.EPSILON) * 100) / 100, rid = k => k + randomBytes(9).toString('base64url')
 export const balOf = c => r2((Array.isArray(c?.L) ? c.L : []).reduce((a, x) => a + (Number(x.g) || 0) - (Number(x.r) || 0), 0))
 export const NAMES = { upi: 'UPI', razorpay: 'Razorpay', cashfree: 'Cashfree', link: 'ऑनलाइन लिंक' }
@@ -26,7 +27,7 @@ export function gates(unseal) {
   }
 }
 
-export function dues({ Q, tx, Err, txt, limit, may, push, money, unseal, LINK_APP }) {
+export function dues({ Q, tx, Err, txt, limit, may, push, money, unseal, LINK_APP, keys, HOSTS, SITE, waSend, waShop }) {
   const need = (ok, m, c = 400) => { if (!ok) throw new Err(c, m) }, GATE = gates(unseal), asked = new Map()
   async function find(t, q = Q) { const k = String(t ?? ''), [r] = /^[\w-]{22,40}$/.test(k) ? await q(`select r.shop, r.id, r.d, s.n, s.ph, s.link, s.active, m.d->>'upi' upi from kirana_app.recs r join kirana_app.shops s on s.id=r.shop left join kirana_app.recs m on m.shop=r.shop and m.s='M' and m.id='shop' where r.s='C' and r.d->>'lk'=$1`, [k]) : []; need(r, 'यह खाता नहीं मिला। दुकान से नया लिंक माँगें।', 404); return r }
   /** दुकान का जोड़ा हुआ तरीका। गेटवे न हो पर दुकान की UPI ID हो तो वही। */
@@ -40,14 +41,30 @@ export function dues({ Q, tx, Err, txt, limit, may, push, money, unseal, LINK_AP
     const r = await f(q, put, get); await q('update kirana_app.shops set seq=$2 where id=$1', [shop, String(seq)]); return r
   })
   /** पैसा खाते में जमा और रोज़ के हिसाब में। नकद गल्ले में, बाकी बैंक में गिना जाता है। */
-  async function credit(put, get, c, a, how, ref) { const o = await get('C', c); need(o, 'यह खाता नहीं मिला', 404); const at = Date.now(); await put('C', { ...o, L: [...o.L, { at, t: how + (HOW.has(how) ? ' मिला' : ' से मिला'), ref, g: 0, r: a }] }); await put('K', { id: rid('k'), at, l: o.n + ' से मिला', in: a, out: 0, m: how === 'नकद' ? 'नकद' : 'UPI' }); return o }
+  async function credit(put, get, c, a, how, ref) { const o = await get('C', c); need(o, 'यह खाता नहीं मिला', 404); const at = Date.now(), e = { at, t: how + (HOW.has(how) ? ' मिला' : ' से मिला'), ref, g: 0, r: a }, d = { ...o, told: o.told ?? at - 1, L: [...o.L, e] }; await put('C', d); await put('K', { id: rid('k'), at, l: o.n + ' से मिला', in: a, out: 0, m: how === 'नकद' ? 'नकद' : 'UPI' }); return { d, e } }
   const ringShop = (r, title, body) => push(r.shop, { title, body, url: `/s/${r.link}?kh=${r.id}`, tag: 'u' + r.id }, 'khata').catch(e => console.error('push', e.message))
+
+  /** पैसा आया या उधार चढ़ा: दुकान और ग्राहक दोनों को, कितना और अब कितना बाकी। कुछ अटके तो हिसाब नहीं रुकता। */
+  const tell = (shop, d, add) => tellAll(shop, d, add).catch(e => console.error('tell', e.message))
+  async function tellAll(shop, d, add) {
+    const l = add.filter(e => Number(e?.at) > Date.now() - DAY && (e.g > 0 || e.r > 0)); if (!l.length) return
+    const [s] = await Q('select n, ph, link from kirana_app.shops where id=$1 and active', [shop]); if (!s) return
+    const b = balOf(d), got = e => / मिला$/.test(e.t), by = e => String(e.t).replace(/( से)? मिला$/, ''), left = b > 0 ? `अब ${money(b)} बाकी` : b < 0 ? `अब ${money(-b)} ज़्यादा जमा` : 'हिसाब साफ़', mine = l.map(e => e.g > 0 ? `${money(e.g)} उधार लिखा` : got(e) ? `${money(e.r)} आए, ${by(e)} से` : `${money(e.r)} कम हुए, ${e.t}`).join('. '), your = l.map(e => e.g > 0 ? `${money(e.g)} उधार लिखा गया` : got(e) ? `आपके ${money(e.r)} मिल गए` : `${money(e.r)} कम हुए`).join('. ')
+    ringShop({ shop, id: d.id, link: s.link }, `${d.n}: ${left}`, mine); waShop(shop, s.ph, `${d.n}: ${mine}\n${left}\n\n${LINK_APP}/s/${s.link}?kh=${d.id}`).catch(e => console.error('whatsapp', e.message)); waSend(s.ph, 'kirana_khata_shop', [d.n, mine, left])
+    if (d.lk) buyer(shop, d, s.n, `${your}. ${left}।`)
+    if (d.ph) { const lk = d.lk || randomBytes(18).toString('base64url'); if (await waSend(d.ph, 'kirana_khata_update', [s.n, your, left, `${LINK_APP}/u/${lk}`])) await edit(shop, async (q, put, get) => { const c = await get('C', d.id); if (c) await put('C', { ...c, lk: c.lk || lk, told: Math.max(c.told ?? 0, ...l.map(e => +e.at)) }) }) }
+  }
+  const safe = x => typeof x?.endpoint === 'string' && x.endpoint.length < 1000 && URL.canParse(x.endpoint) && new URL(x.endpoint).protocol === 'https:' && HOSTS.test(new URL(x.endpoint).hostname)
+  async function buyer(shop, d, n, body) {
+    const l = await Q('select endpoint, sub from kirana_app.due_push where shop=$1 and c=$2', [shop, d.id]); if (!l.length) return; const k = await keys()
+    await Promise.all(l.filter(x => safe(x.sub)).map(x => webpush.sendNotification(x.sub, JSON.stringify({ t: n, b: body, u: '/u/' + d.lk }), { TTL: 86400, urgency: 'high', timeout: 15000, vapidDetails: { subject: SITE || 'https://localhost', publicKey: k.publicKey, privateKey: k.privateKey } }).catch(async e => { if (e.statusCode === 404 || e.statusCode === 410) await Q('delete from kirana_app.due_push where endpoint=$1', [x.endpoint]); else console.error('due push', e.statusCode ?? e.message) })))
+  }
 
   async function check(shop, c, p) {
     if (!p || !GATE[p.kind] || Date.now() - (asked.get(shop + c) ?? 0) < 4000) return; asked.set(shop + c, Date.now()); if (asked.size > 5000) asked.clear()
     for (const L of await Q('select link, kind, amt::float8 amt from kirana_app.due_pay where shop=$1 and c=$2 and kind=$3 and not over', [shop, c, p.kind])) try {
       const r = await GATE[p.kind].check(p, L)
-      if (r.paid) { const o = await edit(shop, async (q, put, get) => { const [x] = await q('update kirana_app.due_pay set over=true where link=$1 and not over returning 1 x', [L.link]); if (!x) return; const o = await credit(put, get, c, L.amt, NAMES[L.kind], r.ref); await put('R', { id: rid('r'), at: Date.now(), c, a: L.amt, k: 'pay', how: NAMES[L.kind], ref: r.ref, st: 'ok' }); return o }); if (o) { const [s] = await Q('select link from kirana_app.shops where id=$1', [shop]); ringShop({ shop, id: c, link: s.link }, `${o.n}: ${money(L.amt)} मिल गए`, `${NAMES[L.kind]} से उधार जमा हुआ।`) } }
+      if (r.paid) { const o = await edit(shop, async (q, put, get) => { const [x] = await q('update kirana_app.due_pay set over=true where link=$1 and not over returning 1 x', [L.link]); if (!x) return; const y = await credit(put, get, c, L.amt, NAMES[L.kind], r.ref); await put('R', { id: rid('r'), at: Date.now(), c, a: L.amt, k: 'pay', how: NAMES[L.kind], ref: r.ref, st: 'ok' }); return y }); if (o) tell(shop, o.d, [o.e]) }
       else if (r.over) await Q('update kirana_app.due_pay set over=true where link=$1', [L.link])
     } catch (e) { console.error('due', e.message) }
   }
@@ -55,6 +72,12 @@ export function dues({ Q, tx, Err, txt, limit, may, push, money, unseal, LINK_AP
   const amtOf = (v, due) => { const a = r2(Number(String(v ?? '').replace(/[,\s₹]/g, '')) || 0); need(a >= 1, 'रकम लिखें'); need(a <= due, 'रकम बाकी से ज़्यादा है'); return a }
 
   const SHOP = {
+    /** ग्राहक अपने फ़ोन पर सूचना चालू करे। बिना sub के चाबी लौटती है। */
+    async duepush(b, req) {
+      limit(req, 'duepush', 10); const r = await find(b.t); if (!b.sub) return { key: (await keys()).publicKey }; const k = b.sub.keys; need(safe(b.sub) && /^[\w-]{80,100}$/.test(k?.p256dh) && /^[\w-]{16,40}$/.test(k?.auth), 'सूचना चालू नहीं हुई')
+      await Q('insert into kirana_app.due_push(endpoint,shop,c,sub) values($1,$2,$3,$4) on conflict(endpoint) do update set shop=$2,c=$3,sub=$4,at=now()', [b.sub.endpoint, r.shop, r.id, { endpoint: b.sub.endpoint, keys: { p256dh: k.p256dh, auth: k.auth } }])
+      await Q('delete from kirana_app.due_push where shop=$1 and c=$2 and endpoint not in (select endpoint from kirana_app.due_push where shop=$1 and c=$2 order by at desc limit 5)', [r.shop, r.id]); return {}
+    },
     /** ग्राहक का पेज खुलने पर */
     async duesee(b, req) {
       limit(req, 'due', 60); let r = await find(b.t); const p = await way(r.shop, r.upi, r.n); await check(r.shop, r.id, p); r = await find(b.t); const due = Math.max(0, balOf(r.d))
@@ -84,13 +107,13 @@ export function dues({ Q, tx, Err, txt, limit, may, push, money, unseal, LINK_AP
     },
     /** दुकान का जवाब: पैसा मिला या नहीं। एक ही बार लगता है, चाहे दो डिवाइस से दबे। */
     async dueok(b, req) {
-      const d = await may(req, 'khata'); return edit(d.shop, async (q, put, get) => {
+      const d = await may(req, 'khata'); let y; await edit(d.shop, async (q, put, get) => {
         const x = await get('R', String(b.id ?? '')); need(x?.k === 'claim', 'यह जवाब नहीं मिला', 404); need(x.st === 'wait', 'इसका जवाब पहले ही दिया जा चुका है', 409)
-        if (b.ok === true) await credit(put, get, x.c, x.a, x.how, x.ref); await put('R', { ...x, st: b.ok === true ? 'ok' : 'bad', done: Date.now() }); return {}
-      })
+        if (b.ok === true) y = await credit(put, get, x.c, x.a, x.how, x.ref); await put('R', { ...x, st: b.ok === true ? 'ok' : 'bad', done: Date.now() })
+      }); if (y) tell(d.shop, y.d, [y.e]); return {}
     },
   }
   /** ग्राहक पैसे देकर पेज बंद कर दे तब भी पता चले */
   const sweep = async () => { for (const x of await Q(`select distinct shop, c from kirana_app.due_pay where not over and at > now() - interval '3 days' limit 20`)) { const [p] = await Q('select kind, cfg, sec from kirana_app.pay where shop=$1', [x.shop]); await check(x.shop, x.c, p) } }
-  return { SHOP, sweep, way }
+  return { SHOP, sweep, way, tell }
 }

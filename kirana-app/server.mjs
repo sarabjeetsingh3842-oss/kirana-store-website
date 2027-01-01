@@ -95,7 +95,7 @@ async function roleOf(d, q = Q) {
 /** Android ऐप और यह साइट एक ही के हैं, इसका सबूत। अंगूठे का निशान ऐप की सार्वजनिक चाबी का है। */
 const LINKS = JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'in.kirana.online', sha256_cert_fingerprints: ['3B:B2:A6:11:6D:DB:78:90:A8:8D:CA:07:D7:B4:E8:A5:09:94:4E:88:27:C2:89:2F:54:63:44:0C:56:B3:CA:B5'] } }])
 const info = s => ({ id: s.id, n: s.n, ph: s.ph, ad: s.ad, gs: s.gs, lang: s.web?.lang ?? '' })
-const { SHOP: ON, ADMIN: ONA, giveSlug, fixSlugs, fixDesign, startRing, photo, proof, base, siteOf, due } = online({ Q, tx, Err, txt, limit, device: req => device(req).then(async d => { const [s] = await Q('select active from kirana_app.shops where id=$1', [d.shop]); if (!s.active) throw new Err(403, 'यह दुकान अभी बंद है। एडमिन से बात करें।'); return d }) })
+const { SHOP: ON, ADMIN: ONA, giveSlug, fixSlugs, fixDesign, startRing, photo, proof, base, siteOf, due, waReal } = online({ Q, tx, Err, txt, limit, device: req => device(req).then(async d => { const [s] = await Q('select active from kirana_app.shops where id=$1', [d.shop]); if (!s.active) throw new Err(403, 'यह दुकान अभी बंद है। एडमिन से बात करें।'); return d }) })
 Object.assign(ADMIN_IN, ONA)
 const bearer = req => /^Bearer ([\w-]{43})$/.exec(req.headers.authorization ?? '')?.[1]
 async function device(req, q = Q) { const t = bearer(req), [d] = t ? await q('select * from kirana_app.devices where tok=$1', [sha(t)]) : []; if (!d || d.off) throw new Err(401, 'इस डिवाइस का लिंक बदल गया है। एडमिन का नया लिंक खोलें।'); return Object.assign(d, await roleOf(d, q)) }
@@ -150,13 +150,13 @@ const SHOP = {
   },
   /** पहले इस डिवाइस के काम लगाओ, फिर जो इसने अभी नहीं देखा वह लौटाओ */
   async sync(b, req) {
-    return tx(async q => {
+    const news = new Map(); const r = await tx(async q => {
       const d0 = await device(req, q), [s] = await q('select * from kirana_app.shops where id=$1 for update', [d0.shop]), [d] = await q('select * from kirana_app.devices where tok=$1 for update', [d0.tok]); if (!d || d.off) throw new Err(401, 'इस डिवाइस का लिंक बदल गया है। एडमिन का नया लिंक खोलें।')
       const { p: P, me } = d0, pv = P ? me.id + ':' + [...P].sort() : undefined; let seq = BigInt(s.seq), last = +d.last; const list = (Array.isArray(b.ops) ? b.ops : []).filter(o => Number.isSafeInteger(o?.n) && Array.isArray(o.ch)).sort((x, y) => x.n - y.n).filter(o => o.n > last), ch = list.flatMap(o => o.ch).filter(goodOp)
       if (ch.length) {
         const key = o => o.s + '\n' + o.id, ks = [...new Map(ch.map(o => [key(o), o])).values()], cur = new Map((await q('select r.s, r.id, r.d from kirana_app.recs r join unnest($2::text[], $3::text[]) k(s, id) on r.s = k.s and r.id = k.id where r.shop=$1', [s.id, ks.map(o => o.s), ks.map(o => o.id)])).map(r => [key(r), r.d]))
         const buy = new Map(); if (P && !seesCost(P)) { const l = [...new Set(ch.filter(o => o.s === 'B' && o.k === 'n' && Array.isArray(o.d.it)).flatMap(o => o.d.it.map(i => String(i?.p))))]; if (l.length) for (const x of await q(`select id, d->>'buy' b from kirana_app.recs where shop=$1 and s='P' and id=any($2)`, [s.id, l])) buy.set(x.id, +x.b || 0) }
-        const touched = new Map(); for (let o of ch) { const k = key(o), had = cur.get(k); if (P) { if (!okOp(P, o, had)) continue; o = seesCost(P) ? o.s === 'B' && o.k === 'n' ? { ...o, d: { ...o.d, by: o.id.startsWith('w') ? 'वेबसाइट' : me.n } } : o.k === 'p' ? tidy(o, had, me.n, () => 0) : o : tidy(o, had, me.n, id => buy.get(id) ?? 0) } const d = patch(had, o); if (!d && !had) continue; cur.set(k, d); touched.delete(k); touched.set(k, [o.s, o.id, d]) }
+        const touched = new Map(); for (let o of ch) { const k = key(o), had = cur.get(k); if (P) { if (!okOp(P, o, had)) continue; o = seesCost(P) ? o.s === 'B' && o.k === 'n' ? { ...o, d: { ...o.d, by: o.id.startsWith('w') ? 'वेबसाइट' : me.n } } : o.k === 'p' ? tidy(o, had, me.n, () => 0) : o : tidy(o, had, me.n, id => buy.get(id) ?? 0) } const d = patch(had, o); if (!d && !had) continue; if (o.s === 'C' && o.k === 'p' && d && o.add?.length) news.set(o.id, { shop: s.id, d, add: [...(news.get(o.id)?.add ?? []), ...o.add] }); cur.set(k, d); touched.delete(k); touched.set(k, [o.s, o.id, d]) }
         const rows = [...touched.values()].map(r => [...r, String(++seq)])
         if (rows.length) await q('insert into kirana_app.recs(shop,s,id,d,seq) select $1, * from unnest($2::text[],$3::text[],$4::jsonb[],$5::bigint[]) on conflict (shop,s,id) do update set d=excluded.d, seq=excluded.seq', [s.id, rows.map(r => r[0]), rows.map(r => r[1]), rows.map(r => r[2] ? JSON.stringify(r[2]).replaceAll('\\u0000', '') : null), rows.map(r => r[3])])
       }
@@ -166,6 +166,7 @@ const SHOP = {
       const reset = !!P && b.pv !== pv, from = !reset && Number.isSafeInteger(b.cur) && b.cur >= 0 ? b.cur : 0, recs = await q('select s, id, d, seq from kirana_app.recs where shop=$1 and seq > $2 order by seq limit $3', [s.id, from, PAGE])
       return { last, cur: recs.length ? +recs.at(-1).seq : Math.max(from, Number(seq)), more: recs.length === PAGE, shop: info(s), pk: (await q('select kind from kirana_app.pay where shop=$1', [s.id]))[0]?.kind ?? '', prof: !!(s.web?.hours || s.web?.about || s.web?.tag), site: SITE, app: LINK_APP, slug: s.slug, url: siteOf(s.slug, await base()), recs: P ? recs.flatMap(r => { if (!r.d) return [[r.s, r.id, null]]; const d = seen(P, r.s, r.d, me.id, d0.no); return d ? [[r.s, r.id, d]] : [] }) : recs.map(r => [r.s, r.id, r.d]), active: s.active, ...(P ? { pv, reset, prof: true } : {}), ...(!P && b.pinv !== s.pinv ? { pin: s.pin, pinv: s.pinv } : {}) }
     })
+    for (const x of news.values()) due.tell(x.shop, x.d, x.add); return { ...r, wa: await waReal() }
   },
 }
 
@@ -205,7 +206,7 @@ async function handle(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') throw new Err(405, 'गलत अनुरोध')
   const f = /^\/photo\/([\w-]{1,64})\/([\w-]{1,64})$/.exec(p); if (f) { const x = ready ? await photo(f[1], f[2]) : null; if (!x) { res.writeHead(404).end(); return } res.setHeader('Content-Type', x.type); res.setHeader('Cache-Control', 'public, max-age=300'); res.writeHead(200).end(x.data); return }
   const pf = /^\/proof\/([\w-]{9,80})$/.exec(p); if (pf) { const x = ready ? await proof(pf[1]) : null; if (!x) { res.writeHead(404).end(); return } res.setHeader('Content-Type', x.type); res.setHeader('Cache-Control', 'private, max-age=86400'); res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); res.writeHead(200).end(x.data); return }
-  const ud = /^\/u\/([\w.-]{1,40})$/.exec(p); if (ud) { res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"); if (await give(req, res, DUE, /^due\.(js|css)$/.test(ud[1]) ? ud[1] : 'index.html')) return }
+  const ud = /^\/u\/([\w.-]{1,40})$/.exec(p); if (ud) { res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"); if (await give(req, res, DUE, /^(due\.(js|css)|sw\.js)$/.test(ud[1]) ? ud[1] : 'index.html')) return }
   const m = /^\/s\/([\w-]{24})(\/app\.webmanifest)?$/.exec(p)
   if (m?.[2]) { const [s] = ready ? await Q('select n from kirana_app.shops where link=$1 or id=(select shop from kirana_app.staff_links where tok=$1)', [m[1]]) : []; res.setHeader('Content-Type', MIME['.webmanifest']); res.writeHead(200).end(manifest('/s/' + m[1], s?.n ?? 'किराना ऐप')); return }
   if (p === '/.well-known/assetlinks.json') { res.setHeader('Content-Type', 'application/json'); res.writeHead(200).end(LINKS); return }
