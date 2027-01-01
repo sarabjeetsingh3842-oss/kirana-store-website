@@ -76,7 +76,7 @@ const waShop = (msg, text, c = 'g') => S.whatsapp ? `<a class="btn ${c}" target=
 
 let tab = ''
 const deals = () => P.filter(p => p.left > 0 && off(p) >= 10).sort((a, b) => off(b) - off(a)).slice(0, 24)
-const daily = () => { const ok = P.filter(p => p.left > 0); return [...ok.filter(p => p.featured), ...ok.filter(p => p.img || shot(p)), ...ok].filter((p, i, a) => a.indexOf(p) === i).slice(0, Math.max(24, ok.filter(p => p.featured).length)) }
+const daily = () => { const ok = P.filter(p => p.left > 0); return [...ok.filter(p => p.featured), ...ok.filter(p => p.img || shot(p)), ...ok].filter((p, i, a) => a.indexOf(p) === i).slice(0, Math.max(matchMedia('(max-width:760px)').matches ? 12 : 24, ok.filter(p => p.featured).length)) }
 const tabs = () => [['day', t('daily')], ...(deals().length ? [['deal', t('deals')]] : []), ...CATS.filter(c => P.some(p => p.cat === c)).map(c => [c, cn(c)])]
 function showTab(k) {
   const box = $('#bp'); if (!box) return; if (k) { tab = k; reset('tab') }

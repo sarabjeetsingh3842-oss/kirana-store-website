@@ -1,6 +1,7 @@
 // सामान एक स्क्रीन में जितना आए उतना, बाकी अगले पन्ने पर। पन्ने उँगली से, तीर से, माउस के पहिये से या बटन से पलटते हैं।
 import { ic } from './art.js'
-const B = new Map(), calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches
+// फ़ोन पर पन्ने नहीं: पूरी सूची एक साथ, सीधे नीचे तक
+const phone = matchMedia('(max-width:760px)'), B = new Map(), calm = () => matchMedia('(prefers-reduced-motion:reduce)').matches
 export const reset = k => { if (k) { const b = B.get(k); if (b) b.i = 0 } else B.forEach(b => b.i = 0) }
 /** L: सामान, key: यही सूची दोबारा बने तो उसी पन्ने पर रहे */
 export function pager(L, key, draw, w) {
@@ -14,8 +15,8 @@ function mark(el, b) {
 }
 function turn(el, d) { const b = B.get(el.dataset.pg), i = Math.max(0, Math.min(b.n - 1, b.i + d)), t = el.querySelector('.pgt'); if (i === b.i) return false; b.i = i; b.hold = Date.now() + 700; mark(el, b); t.scrollTo({ left: i * t.clientWidth * rtl(), behavior: calm() ? 'auto' : 'smooth' }); return true }
 function lay(el) {
-  const b = B.get(el.dataset.pg), t = el.querySelector('.pgt'), W = t.clientWidth, H = t.clientHeight; if (!b || !W || !H) return
-  const cs = getComputedStyle(t), mw = parseFloat(cs.getPropertyValue('--mw')) || 180, mh = parseFloat(cs.getPropertyValue('--mh')) || 236, cols = Math.max(2, Math.floor(W / mw)), all = b.L.length, max = Math.max(1, Math.floor(H / mh)), rows = Math.min(max, Math.ceil(all / cols)), n = cols * rows, sig = cols + 'x' + rows
+  const b = B.get(el.dataset.pg), t = el.querySelector('.pgt'), open = phone.matches, W = t.clientWidth, H = open ? 1 : t.clientHeight; if (!b || !W || !H) return
+  const cs = getComputedStyle(t), mw = parseFloat(cs.getPropertyValue('--mw')) || 180, mh = parseFloat(cs.getPropertyValue('--mh')) || 236, cols = Math.max(2, Math.floor(W / mw)), all = b.L.length, max = Math.max(1, Math.floor(H / mh)), rows = open ? Math.ceil(all / cols) : Math.min(max, Math.ceil(all / cols)), n = cols * rows, sig = cols + 'x' + rows + open
   if (t.dataset.sig === sig) return; if (b.cols) b.i = Math.floor(b.i * b.per / n)
   t.dataset.sig = sig; b.cols = cols; b.per = n; b.n = Math.max(1, Math.ceil(all / n)); b.i = Math.min(b.i, b.n - 1); t.style.setProperty('--n', cols); t.style.setProperty('--r', rows)
   let h = ''; for (let i = 0; i < all; i += n) { const P = b.L.slice(i, i + n), empty = (cols - P.length % cols) % cols; h += `<div class="pg">${(D => D + `<i class="cd e" style="--c:${D.match(/--c:([^";]+)(?![\s\S]*--c:)/)?.[1] || 'var(--rd)'}" aria-hidden="true"></i>`.repeat(empty))(P.map(b.draw).join(''))}</div>` }
@@ -24,7 +25,7 @@ function lay(el) {
   if (el.dataset.up) return; el.dataset.up = 1
   t.addEventListener('scroll', () => { if (b.hold > Date.now()) return; const i = Math.max(0, Math.min(b.n - 1, Math.round(Math.abs(t.scrollLeft) / t.clientWidth))); if (i !== b.i) { b.i = i; mark(el, b) } }, { passive: true })
   // सूची वाले पेज पर माउस का पहिया पन्ना पलटता है। आखिरी पन्ने के बाद पेज नीचे जाता है।
-  if (el.closest('.ls')) el.addEventListener('wheel', e => { if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.ctrlKey || scrollY > 4) return; if (b.cool > Date.now()) return e.preventDefault(); if (turn(el, Math.sign(e.deltaY))) { b.cool = Date.now() + 520; e.preventDefault() } }, { passive: false })
+  if (el.closest('.ls')) el.addEventListener('wheel', e => { if (phone.matches || Math.abs(e.deltaY) <= Math.abs(e.deltaX) || e.ctrlKey || scrollY > 4) return; if (b.cool > Date.now()) return e.preventDefault(); if (turn(el, Math.sign(e.deltaY))) { b.cool = Date.now() + 520; e.preventDefault() } }, { passive: false })
   el.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowLeft: -1, PageDown: 1, PageUp: -1 }[e.key]; if (d && !e.target.closest('input,select')) { e.preventDefault(); turn(el, d * (e.key[0] === 'A' ? rtl() : 1)) } })
   ro.observe(t)
 }
