@@ -79,6 +79,9 @@ for (const [kind, cfg, sec] of [['razorpay', { key_id: 'rzp_1' }, { key_secret: 
   const f = await B('/api/orders/' + o.id); assert.equal(f.b.order.paid, true); assert.equal(f.b.order.due, null); assert.ok(!JSON.stringify([g, r.b, f.b]).includes('gupt'))
   const [row] = await q('select paid,pay_how,pay_ref,paid_at from kirana_app.orders where id=$1', [o.id]); assert.equal(row.pay_how, kind); assert.ok(row.pay_ref && row.paid_at)
 })
+test('बिल में हर सामान का GST जाता है', async () => {
+  const o = await place(); assert.ok(o.items.every(i => typeof i.gst === 'number' && i.price > 0 && i.amt > 0)); await q("update kirana_app.orders set status='cancelled' where id=$1", [o.id])
+})
 test('UPI और अपना लिंक: दुकान हाथ से पक्का करती है', async () => {
   await pay('upi', { vpa: 'dukan@okaxis', name: 'शर्मा' }); const o = await place(); await accept(o.id); const g = (await B('/api/orders/' + o.id)).b.order; assert.match(g.due.url, /^upi:\/\/pay\?pa=dukan%40okaxis.*am=100\.00/); assert.match((await B(`/api/orders/${o.id}/upi.svg`)).b, /<svg/)
   assert.equal((await B(`/api/orders/${o.id}/ref`, { ref: '12' })).s, 400); const r = (await B(`/api/orders/${o.id}/ref`, { ref: '4321 5678 9012' })).b.order; assert.equal(r.ref, '432156789012'); assert.equal(r.paid, false)

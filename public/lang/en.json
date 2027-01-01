@@ -232,5 +232,6 @@
 "push_ok": "Updates are on. The shop's answer will reach your phone.",
 "push_no": "Your browser has blocked notifications. Turn them on in its settings.",
 "done1": "Your items have been delivered",
-"done_ph": "Delivery photo"
+"done_ph": "Delivery photo",
+"bill": "Bill"
 }
