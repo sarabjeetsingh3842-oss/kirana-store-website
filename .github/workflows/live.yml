@@ -5,7 +5,7 @@ on:
     inputs:
       shops:
         description: दुकानों के नाम (लिंक वाले), खाली जगह देकर
-        default: om-guru
+        default: ''
   push:
     branches: [main]
     paths: [links/**, .github/workflows/live.yml]
@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 8
     steps:
       - env:
-          SHOPS: ${{ inputs.shops || 'om-guru' }}
+          SHOPS: ${{ inputs.shops || '' }}
         run: |
           npm init -y >/dev/null && npm i playwright-core >/dev/null 2>&1
           cat > t.mjs <<'X'
@@ -29,7 +29,7 @@ jobs:
           await go('https://kirana-online-admin.onrender.com/', /kirana-app-fk0k.*\/admin/, 'input')
           await go('https://kirana-online-app.onrender.com/', /kirana-app-fk0k/, 'input, button')
           // टैप से झोले में जाता है या नहीं। झोला सिर्फ़ इसी ब्राउज़र में भरता है, ऑर्डर नहीं भेजते
-          for (const s of L) { const p = await b.newPage(); try { await p.goto('https://kirana-online-shop.onrender.com/d/' + s); await p.waitForURL(/as38.*\/d\//, { timeout: 120000 }); await p.goto(p.url().split('?')[0].replace(/\/$/, '') + '/search'); await p.locator('.cd:not(.no):not(.e) .tp').first().click({ timeout: 20000 }); await p.locator('#go .gs').click({ timeout: 9000 }); console.log('BAG ', s, await p.locator('.ln li').count(), (await p.locator('.ln li').first().innerText()).replace(/\s+/g, ' ')) } catch (e) { bad++; console.log('FAIL', 'bag', s, e.message.split('\n')[0]) } await p.close() }
+          for (const s of L) { const p = await b.newPage(); try { await p.goto('https://kirana-online-shop.onrender.com/d/' + s); await p.waitForURL(/as38.*\/d\//, { timeout: 120000 }); await p.goto(p.url().split('?')[0].replace(/\/$/, '') + '/search'); await p.locator('.cd:not(.no):not(.e) .tp').first().click({ timeout: 20000 }); await p.locator('#go .gs').click({ timeout: 9000 }); await p.waitForSelector('.ln li'); console.log('BAG ', s, await p.locator('.ln li').count(), (await p.locator('.ln li').first().innerText()).replace(/\s+/g, ' ')) } catch (e) { bad++; console.log('FAIL', 'bag', s, e.message.split('\n')[0]) } await p.close() }
           // हर चालू दुकान: वेबसाइट पर कितना सामान, कितना स्टॉक में
           const R = 'https://kirana-store-website-as38.onrender.com', map = await (await fetch(R + '/sitemap.xml')).text()
           for (const u of [...new Set([...map.matchAll(/<loc>[^<]*?(\/d\/[^\/<]+)\//g)].map(m => m[1])), '']) { const r = await fetch(R + u + '/api/shop'), j = await r.json().catch(() => ({})), P = j.products || []; console.log('SHOP', u || '/', r.status, 'items', P.length, 'stock', P.filter(p => p.left > 0).length, 'photo', P.filter(p => p.img).length, 'open', j.shop?.open, 'cod', j.shop?.cod, 'online', j.shop?.online, 'login', j.shop?.google, 'min', j.shop?.minOrder, 'design', j.shop?.design, 'bytes', +r.headers.get('content-length') || '') }
