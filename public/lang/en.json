@@ -233,5 +233,7 @@
 "push_no": "Your browser has blocked notifications. Turn them on in its settings.",
 "done1": "Your items have been delivered",
 "done_ph": "Delivery photo",
-"bill": "Bill"
+"bill": "Bill",
+"next": "Next",
+"prev": "Back"
 }
