@@ -188,3 +188,8 @@ html:not(.dv) .tk li{overflow-wrap:anywhere}
 [data-w=arch] .tl i:not(.rp){position:relative;inset:auto;flex:1;min-height:0;width:100%;margin-top:6px;align-items:flex-end}[data-w=arch] .tl i:not(.rp)>:nth-child(2),[data-w=arch] .tl i:not(.rp)>:only-child{height:100%;width:74%;aspect-ratio:auto;object-position:50% 100%;transform:none;margin:0}
 @media(min-width:761px) and (max-height:820px){.buy{--bn:54px}.buy #go{height:54px}#go .btn.y{min-height:42px}.pgt,[data-k=arch] .pgt,[data-k=lift] .pgt{--mh:208px}.ls.fit,.bd.fit{padding:10px 0}}
 #toast{inset:calc(var(--hd) + 12px) auto auto 50%}
+.kn{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.kn button{border:1px solid var(--ln);background:none;color:var(--ink);font:inherit;font-weight:600;font-size:15px;line-height:1.2;min-height:36px;padding:4px 13px;border-radius:min(999px,calc(var(--rad)*4 + 4px));transition:background .2s,translate .25s var(--ez)}.kn button:hover{background:color-mix(in srgb,var(--c) 20%,var(--sf));translate:0 -2px}.kn [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.kn small{opacity:.72;font-size:13px}
+.so{display:flex;gap:8px}.ro{animation:pu2 2.2s ease-in-out infinite}@keyframes pu2{50%{box-shadow:0 0 0 7px #ffffff38}}
+@media(max-width:760px){.kn{gap:5px}.kn button{font-size:14.5px;padding:3px 10px;min-height:36px}.lh{flex-wrap:wrap}.so{gap:6px}.lh .so select{max-width:30vw}}
+.kn+.pgr .pgt{--mh:212px}body[data-p=account] main>.hh{padding-top:22px}#gu{min-height:46svh}body[data-p=account] main>.sh{margin:10px 0}
+@media(max-width:760px){.kn+.pgr .pgt{--mh:134px}}

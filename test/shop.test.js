@@ -164,8 +164,18 @@ test('सारी दुकानें मिटने के बाद: स�
 })
 test('भाव है पर स्टॉक कभी नहीं गिना: ऑर्डर हो सकता है, दुकान चाहे तो बंद करे', async () => {
   const c = client('/d/sharma'); await item('u1', 'बिना गिनती', 'नग', 60, 0, { po: true }); await item('u2', 'गिना, खत्म', 'नग', 60, 0)
-const L = id => left(c, id), o = id => c('/api/orders', { name: 'ग', mobile: '9876543210', address: 'मकान 12, सदर बाज़ार', pin: '110006', mode: 'delivery', pay: 'cod', items: [{ id, q: 2 }] })
+  const L = id => left(c, id), o = id => c('/api/orders', { name: 'ग', mobile: '9876543210', address: 'मकान 12, सदर बाज़ार', pin: '110006', mode: 'delivery', pay: 'cod', items: [{ id, q: 2 }] })
   assert.equal(await L('u1'), 100); assert.equal(await L('u2'), 0); assert.ok((await o('u1')).b.order); assert.equal(await L('u1'), 100); assert.equal((await o('u2')).s, 409)
   await q("update kirana_app.shops set web=web||'{\"needStock\":true}' where id='s2'"); assert.equal(await L('u1'), 0); assert.equal((await o('u1')).s, 409); await q("update kirana_app.shops set web=web-'needStock' where id='s2'")
+})
+test('लाइसेंस खत्म: दुकान दिखती है, नया ऑर्डर नहीं जाता, तारीख बढ़ते ही फिर चालू', async () => {
+  const c = client('/d/sharma'), o = () => c('/api/orders', { name: 'ग', mobile: '9876543210', address: 'मकान 12, सदर बाज़ार', pin: '110006', mode: 'delivery', pay: 'cod', items: [{ id: 'u1', q: 2 }] })
+  await q("update kirana_app.shops set lic=now()-interval '1 minute' where id='s2'"); let s = (await c('/api/shop')).b; assert.equal(s.shop.open, false); assert.equal(s.shop.locked, true); assert.ok(s.products.length); let r = await o(); assert.equal(r.s, 403); assert.equal(r.b.error, 'e_closed')
+  await q("update kirana_app.shops set lic=now()+interval '30 days' where id='s2'"); assert.equal((await c('/api/shop')).b.shop.open, true); await q("update kirana_app.shops set lic=null where id='s2'")
+})
+test('खोज: किसी भी लिपि में, छोटी गलती के साथ भी', async () => {
+  const { dress, find, kinds } = await import('../public/look.js'), L = ['Aashirvaad Shudh Chakki Atta 5kg', 'Tata Salt 1kg', 'Lux Rose Soap 100g', 'Maggi Masala Noodles 70g', 'Colgate Strong Teeth Toothpaste 500g', 'Amul Butter 100g'].map((name, i) => dress({ id: i, name, en: '', cat: 'नाश्ता', icon: 'box', color: '', left: 5 }))
+  for (const [x, i] of [['आटा', 0], ['aata', 0], ['ਆਟਾ', 0], ['नमक', 1], ['साबुन', 2], ['मैगी', 3], ['magi', 3], ['कोलगेट', 4], ['makkhan', 5]]) assert.equal(find(L, x)[0]?.id, i, x)
+  assert.equal(find(L, 'xyzq').length, 0); assert.equal(kinds(L, 'hi').length, 0)
 })
 test('CSV पढ़ना', () => assert.deepEqual(csv.parse('\uFEFFname;price\r\n"आटा; 5 किलो";265\r\n'), [{ name: 'आटा; 5 किलो', price: '265' }]))

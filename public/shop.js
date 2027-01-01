@@ -3,6 +3,7 @@ import { pager, turnPages, reset } from './pages.js'
 import { motion, swap } from './motion.js'
 import { esc, money, qty, art, shot, ic, CC, BASE, ASSET, wa, when, call, toast, waMark, waCheck } from './art.js'
 import { DESIGNS } from './designs.js'
+import { dress, find, kinds, brands, brandOf, W2 } from './look.js'
 import { t, pn, un, has, lang, LANGS, chosen, setLang } from './i18n.js'
 const $ = s => document.querySelector(s), STATIC = !!window.KIRANA_STATIC, main = $('#main')
 const LOOK = DESIGNS[document.documentElement.dataset.d] ? document.documentElement.dataset.d : 'bazaar'
@@ -15,7 +16,7 @@ const cn = c => { const i = CATS.indexOf(c); return i < 0 ? c : t('c' + i) }, nm
 
 const load = async () => {
   const d = STATIC ? await (await fetch(u('/shop.json'))).json() : await call('/shop')
-  S = d.shop; CATS = d.cats; P = d.products; ME = d.me; M = new Map(P.map(p => [p.id, p]))
+  S = d.shop; CATS = d.cats; P = d.products.map(dress); ME = d.me; M = new Map(P.map(p => [p.id, p]))
   for (const id in cart) { const p = M.get(id); if (!p || !p.price || p.left <= 0) delete cart[id]; else if (cart[id] > p.left) cart[id] = p.loose ? Math.floor(p.left * 4) / 4 : Math.floor(p.left); if (!cart[id]) delete cart[id] }
   store(K('kirana-cart'), cart)
 }
@@ -48,11 +49,12 @@ const rail = on => `<nav class="rl" aria-label="${t('items')}">${CATS.map(c => {
 const fee = () => S.freeAbove ? t('free_above', { m: money(S.freeAbove) }) : S.deliveryFee ? t('fee_is', { m: money(S.deliveryFee) }) : t('is_free')
 
 // ---------- ऊपर और नीचे ----------
+const acn = () => t(ME || !S.google ? 'my_orders' : 'login')
 const langs = id => `<label class="lng" title="${t('language')}">${ic('globe', 21)}<span class="vh">${t('language')}</span><select id="${id}" data-lang>${Object.entries(LANGS).map(([k, n]) => `<option value="${k}" lang="${k}" ${k === lang ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`
 function frame() {
   const updb = `<button type="button" class="hb up" data-upd title="${t('upd')}" aria-label="${t('upd')}">${ic('upd', 21)}<span>${t('upd')}</span></button>`
-  const nt = S.notice || (S.open || STATIC ? '' : t('preparing')), run = [nt && `<em>${esc(nt)}</em>`, `<b>${esc(S.name)}</b>`, esc(tag()), S.delivery ? fee() : t('self_pick'), `<b>${esc(S.name)}</b>`, S.hours && `${ic('clock', 16)}${esc(S.hours)}`, t('bad_change'), S.cod && t('pay_cod')].filter(Boolean).map(x => `<span>${x}</span>`).join('')
-  $('#hd').innerHTML = `${nt ? `<p class="vh" role="status">${esc(nt)}</p>` : ''}<div class="tick" aria-hidden="true"><div>${run}</div><div>${run}</div></div><div class="top">${link('/', 'lg', `${S.logo ? `<img class="lo0" src="${u('/img/' + esc(S.logo))}" alt="" width="44" height="44">` : `<img src="${ASSET}/icon.png" alt="" width="38" height="38">`}<span class="nmr"><b>${esc(S.name)}</b><b aria-hidden="true">${t('home_title')}</b><b aria-hidden="true">${esc(S.hours || S.name)}</b></span>`)}<form class="sr" role="search"><input name="q" type="search" placeholder="${t('search_ph')}" aria-label="${t('search')}" autocomplete="off"><button aria-label="${t('search')}">${ic('search')}</button></form>${STATIC ? '' : updb}${langs('l1')}${STATIC ? '' : link('/account', 'hb ac', `${ic('user', 22)}<span>${ME ? esc(ME.name.split(' ')[0]) : t('login')}</span>`, `aria-label="${t('login')}"`)}${link('/cart', 'hb ct', `${ic('cart', 22)}<span>${t('bag')}</span><b class="cnt"></b>`, `aria-label="${t('bag')}"`)}</div>`
+  const nt = S.notice || (S.open || STATIC ? '' : t(S.locked ? 'e_closed' : 'preparing')), run = [nt && `<em>${esc(nt)}</em>`, `<b>${esc(S.name)}</b>`, esc(tag()), S.delivery ? fee() : t('self_pick'), `<b>${esc(S.name)}</b>`, S.hours && `${ic('clock', 16)}${esc(S.hours)}`, t('bad_change'), S.cod && t('pay_cod')].filter(Boolean).map(x => `<span>${x}</span>`).join('')
+  $('#hd').innerHTML = `${nt ? `<p class="vh" role="status">${esc(nt)}</p>` : ''}<div class="tick" aria-hidden="true"><div>${run}</div><div>${run}</div></div><div class="top">${link('/', 'lg', `${S.logo ? `<img class="lo0" src="${u('/img/' + esc(S.logo))}" alt="" width="44" height="44">` : `<img src="${ASSET}/icon.png" alt="" width="38" height="38">`}<span class="nmr"><b>${esc(S.name)}</b><b aria-hidden="true">${t('home_title')}</b><b aria-hidden="true">${esc(S.hours || S.name)}</b></span>`)}<form class="sr" role="search"><input name="q" type="search" placeholder="${t('search_ph')}" aria-label="${t('search')}" autocomplete="off"><button aria-label="${t('search')}">${ic('search')}</button></form>${STATIC ? '' : updb}${langs('l1')}${STATIC ? '' : link('/account', 'hb ac', `${ic('user', 22)}<span>${ME ? esc(ME.name.split(' ')[0]) : acn()}</span>`, `aria-label="${acn()}"`)}${link('/cart', 'hb ct', `${ic('cart', 22)}<span>${t('bag')}</span><b class="cnt"></b>`, `aria-label="${t('bag')}"`)}</div>`
   const info = [[S.address, 'store'], [S.hours, 'clock']].filter(x => x[0]).map(x => `<p>${ic(x[1], 20)}<span>${esc(x[0]).replace(/\n/g, '<br>')}</span></p>`).join('')
   $('#ft').innerHTML = `<div class="fi"><div class="f1"><p class="fb">${esc(S.name)}<i class="dot"></i></p><p class="ft">${esc(tag())}</p>${info}${S.whatsapp ? `<div class="bs"><a class="btn g" href="${wa(S.whatsapp, `नमस्ते ${S.name}`)}" target="_blank" rel="noopener">${ic('wa')}${t('whatsapp')}</a><a class="btn gl" href="tel:+91${esc(S.whatsapp)}">${ic('phone')}${t('call')}</a></div>` : ''}</div><nav aria-label="${t('items')}"><h2>${t('items')}</h2>${CATS.map(c => link(cat(c), '', esc(cn(c)))).join('')}</nav><nav aria-label="${t('shop_info')}"><h2>${t('shop_info')}</h2>${['about', 'delivery', 'returns', 'privacy', 'terms'].map(k => link('/' + k, '', t(k))).join('')}</nav></div><div class="f2"><p>© ${new Date().getFullYear()} ${esc(S.name)}${S.gstin ? `<span>GSTIN ${esc(S.gstin)}</span>` : ''}${S.fssai ? `<span>FSSAI ${esc(S.fssai)}</span>` : ''}</p>${langs('l2')}</div>`
   count()
@@ -68,26 +70,39 @@ const count = () => { const n = lines().length; document.querySelectorAll('.cnt'
 // फ़ोन पर नीचे के बटन
 function bar() {
   const p = location.pathname.slice(BASE.length) || '/', s = sums(), on = x => x ? 'aria-current="page"' : ''
-  $('#bar').innerHTML = `<nav aria-label="${t('shop_parts')}">${link('/', '', `${ic('home', 23)}<span>${t('shop')}</span>`, on(p === '/'))}${link(cat(CATS[0]), '', `${ic('shelf', 23)}<span>${t('items')}</span>`, on(/^\/[cp]\//.test(p)))}${link('/search', '', `${ic('search', 23)}<span>${t('search')}</span>`, on(p === '/search'))}${STATIC ? '' : link('/account', '', `${ic('user', 23)}<span>${t('login')}</span>`, on(p === '/account'))}${link('/cart', 'ct', `${ic('cart', 23)}<span>${s.n ? money(s.sub) : t('bag')}</span><b class="cnt"></b>`, on(/^\/(cart|checkout)/.test(p)))}</nav>`
+  $('#bar').innerHTML = `<nav aria-label="${t('shop_parts')}">${link('/', '', `${ic('home', 23)}<span>${t('shop')}</span>`, on(p === '/'))}${link(cat(CATS[0]), '', `${ic('shelf', 23)}<span>${t('items')}</span>`, on(/^\/[cp]\//.test(p)))}${link('/search', '', `${ic('search', 23)}<span>${t('search')}</span>`, on(p === '/search'))}${STATIC ? '' : link('/account', '', `${ic('user', 23)}<span>${acn()}</span>`, on(p === '/account'))}${link('/cart', 'ct', `${ic('cart', 23)}<span>${s.n ? money(s.sub) : t('bag')}</span><b class="cnt"></b>`, on(/^\/(cart|checkout)/.test(p)))}</nav>`
   // झोले में कुछ हो तो हर पेज पर नीचे: कुल और ऑर्डर का बटन। लैपटॉप पर खाली हो तो बताता है कि क्या करना है
   const buy = !/^\/(cart|checkout|o\/|account)/.test(p); document.body.classList.toggle('buy', buy); document.body.classList.toggle('has', buy && !!s.n)
   $('#go').innerHTML = !buy ? '' : s.n ? `${link('/cart', 'gs', `${ic('cart', 24)}<b>${t('n_items', { n: s.n })}</b><strong>${money(s.sub)}</strong><span>${t('see_bag')}</span>`)}${link('/checkout', 'btn y', `${t('checkout')}${ic('back', 20)}`)}` : `<p>${ic('cart', 24)}${t('bag_empty2')}</p>`
   count()
 }
-const closed = () => S.open || STATIC ? '' : `<p class="warn">${t('closed')}</p>`
+const closed = () => S.open || STATIC ? '' : `<p class="warn">${t(S.locked ? 'e_closed' : 'closed')}</p>`
 const G0 = '<svg width="24" height="24" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>'
 // ग्राहक का लॉगिन: सिर्फ़ Gmail
 const gate = next => `<div class="gl1"><h1>${t('login')}</h1>${new URLSearchParams(location.search).has('e') ? `<p class="er" role="alert">${t('e_google')}</p>` : ''}${S.google ? `<p>${t('g_why')}</p><a class="gb" target="_self" href="${u('/auth/google?next=' + next)}">${G0}${t('g_in')}</a>` : `<p>${t('g_soon')}</p>${link('/', 'btn k', t('see_items'))}`}</div>`
 const waShop = (msg, text, c = 'g') => S.whatsapp ? `<a class="btn ${c}" target="_blank" rel="noopener" href="${wa(S.whatsapp, msg)}">${ic('wa')}${text}</a>` : ''
 
 let tab = ''
+// बिना लॉगिन के भी इसी फ़ोन या कंप्यूटर से किए ऑर्डर याद रहते हैं: पता, हाल और सामान
+const mine = () => store(K('kirana-orders')) || [], had = () => (store(K('kirana-had')) || []).map(id => M.get(id)).filter(p => p && p.price && p.left > 0)
+const keep = o => { const L = o.items.map(i => i.id); store(K('kirana-had'), [...new Set([...L, ...(store(K('kirana-had')) || [])])].slice(0, 48)) }
+const olist = L => `<ul class="ol">${L.map(o => `<li>${link('/o/' + esc(o.id), '', `<b>${t('order_no', { n: o.no })}</b><span>${when(o.created)}</span><span>${o.items.slice(0, 3).map(i => nm(M.get(i.id) || i)).join(', ')}${o.items.length > 3 ? ' ' + t('and_n', { n: o.items.length - 3 }) : ''}</span><em class="s-${o.status}">${t('s_' + o.status)}</em><strong>${money(o.total)}</strong>`)}</li>`).join('')}</ul>`
+let past = null
+const guest = async () => { const L = (await Promise.all(mine().slice(0, 10).map(id => call('/orders/' + id).then(r => r.order, e => { if (e.code === 404) store(K('kirana-orders'), mine().filter(x => x !== id)); return null })))).filter(Boolean); if (L.length && !store(K('kirana-had'))) L.slice().reverse().forEach(keep); return past = L }
+async function running() { // होम पेज पर चलता हुआ ऑर्डर सामने
+  if (STATIC || !mine().length) return; const o = (await guest()).find(o => !['done', 'cancelled', 'rejected'].includes(o.status)), box = $('.c0 .bs'); if (o && box && !box.querySelector('.ro')) box.insertAdjacentHTML('beforeend', link('/o/' + esc(o.id), 'btn y ro', `${ic('truck', 22)}${t('order_no', { n: o.no })}: ${t('s_' + o.status)}`))
+}
 const deals = () => P.filter(p => p.left > 0 && off(p) >= 10).sort((a, b) => off(b) - off(a)).slice(0, 24)
-const daily = () => { const ok = P.filter(p => p.left > 0); return [...new Set([...ok.filter(p => p.featured), ...ok.filter(p => p.img || shot(p)), ...(ok.length ? ok : P)])].slice(0, Math.max(matchMedia('(max-width:760px)').matches ? 12 : 24, ok.filter(p => p.featured).length)) }
-const tabs = () => [['day', t('daily')], ...(deals().length ? [['deal', t('deals')]] : []), ...CATS.filter(c => P.some(p => p.cat === c)).map(c => [c, cn(c)])]
+const daily = () => { // पहले दुकान का चुना हुआ, फिर जिनकी फ़ोटो है, हर शेल्फ़ से बारी-बारी
+  const ok = P.filter(p => p.left > 0), F = ok.filter(p => p.featured), seen = new Set(), pics = ok.filter(p => (p.img || shot(p)) && !p.featured && !seen.has(p.img || shot(p)) && seen.add(p.img || shot(p))), by = CATS.map(c => pics.filter(p => p.cat === c)), mix = []
+  for (let i = 0; i < 24; i++) for (const L of by) if (L[i]) mix.push(L[i])
+  return [...new Set([...F, ...mix, ...(ok.length ? ok : P)])].slice(0, Math.max(matchMedia('(max-width:760px)').matches ? 12 : 24, F.length))
+}
+const tabs = () => [...(had().length ? [['had', t('again')]] : []), ['day', t('daily')], ...(deals().length ? [['deal', t('deals')]] : []), ...CATS.filter(c => P.some(p => p.cat === c)).map(c => [c, cn(c)])]
 function showTab(k) {
   const box = $('#bp'); if (!box) return; if (k) { tab = k; reset('tab') }
-  $('#bt').textContent = tab === 'day' ? t('daily') : tab === 'deal' ? t('deals') : cn(tab); box.style.setProperty('--c', CC[tab] || 'var(--rd)')
-  box.innerHTML = pg(tab === 'day' ? daily() : tab === 'deal' ? deals() : inCat(tab)[1], 'tab'); document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab))); turnPages()
+  $('#bt').textContent = tab === 'had' ? t('again') : tab === 'day' ? t('daily') : tab === 'deal' ? t('deals') : cn(tab); box.style.setProperty('--c', CC[tab] || 'var(--rd)')
+  box.innerHTML = pg(tab === 'had' ? had() : tab === 'day' ? daily() : tab === 'deal' ? deals() : inCat(tab)[1], 'tab'); document.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.tab === tab))); turnPages()
 }
 // ---------- पेज ----------
 const V = {
@@ -109,9 +124,13 @@ const V = {
     <section class="last"><header class="sx"><h2>${t('easy')}</h2></header><ol class="how">${[['h1', { q: qty(.25, 'किलो') }], ['h2'], ['h3']].map(([k, v], i) => `<li><b>${i + 1}</b><div><h3>${t(k)}</h3><p>${t(k + 'b', v)}</p></div></li>`).join('')}</ol><ul class="fx">${facts.map(f => `<li>${f[0]}<div><b>${f[1]}</b>${f[2] ? `<span>${f[2]}</span>` : ''}</div></li>`).join('')}</ul></section>`
   },
   list(L, title, c) {
+    const all = L, Q = new URLSearchParams(location.search), kk = Q.get('k') || '', kb = Q.get('b') || '', KN = kinds(all, lang), BR = brands(kk ? all.filter(p => p.kind === kk) : all)
+    L = L.filter(p => (!kk || p.kind === kk) && (!kb || brandOf(p) === kb))
+    const chips = KN.length > 1 && all.length > 12 ? `<div class="kn" role="group" aria-label="${t('items')}"><button type="button" data-kind="" aria-pressed="${!kk}">${W2('all', lang)} <small>${all.length}</small></button>${KN.map(([k, n, c]) => `<button type="button" data-kind="${k}" aria-pressed="${k === kk}">${n} <small>${c}</small></button>`).join('')}</div>` : ''
+    const br = BR.length > 1 || kb ? `<select id="brand" aria-label="${W2('brand', lang)}"><option value="">${W2('brand', lang)}</option>${BR.map(([b, n]) => `<option value="${esc(b)}" ${b === kb ? 'selected' : ''}>${esc(b)} (${n})</option>`).join('')}</select>` : ''
     if (sort === 'low') L = [...L].sort((a, b) => a.price - b.price); if (sort === 'high') L = [...L].sort((a, b) => b.price - a.price); if (sort === 'off') L = [...L].sort((a, b) => off(b) - off(a))
     L = [...L.filter(p => p.left > 0), ...L.filter(p => p.left <= 0)]
-    return `<div class="fit ls" style="--c:${CC[c] || 'var(--rd)'}">${rail(c)}<section><header class="lh"><h1>${title || t('items')}</h1><span>${t('n_items', { n: L.length })}</span><label><span class="vh">${t('sort')}</span><select id="sort">${['std', 'low', 'high', 'off'].map(k => `<option value="${k}">${t('sort_' + k)}</option>`).join('')}</select></label></header>${L.length ? pg(L, location.pathname + location.search) : `<div class="em"><p>${t(c ? 'soon2' : 'none')}</p>${waShop('नमस्ते, मुझे यह सामान चाहिए: ' + (new URLSearchParams(location.search).get('q') || c || ''), t('ask_shop'))}</div>`}</section></div>`
+    return `<div class="fit ls" style="--c:${CC[c] || 'var(--rd)'}">${rail(c)}<section><header class="lh"><h1>${title || t('items')}</h1><span>${t('n_items', { n: L.length })}</span><label class="so">${br}<span class="vh">${t('sort')}</span><select id="sort">${['std', 'low', 'high', 'off'].map(k => `<option value="${k}">${t('sort_' + k)}</option>`).join('')}</select></label></header>${chips}${L.length ? pg(L, location.pathname + location.search) : `<div class="em"><p>${t(c ? 'soon2' : 'none')}</p>${waShop('नमस्ते, मुझे यह सामान चाहिए: ' + (new URLSearchParams(location.search).get('q') || c || ''), t('ask_shop'))}</div>`}</section></div>`
   },
   product(p) {
     const near = P.filter(x => x.cat === p.cat && x.id !== p.id && x.left > 0).sort((a, b) => (b.icon === p.icon) - (a.icon === p.icon)).slice(0, 8), sub = p.en && p.en !== pn(p) ? p.en : ''
@@ -134,7 +153,7 @@ const V = {
     ${STATIC ? '' : `<fieldset class="f-c"><legend>${t('how_pay')}</legend>${S.cod ? opt('pay', 'cod', t('pay_cod'), '', 1) : ''}${S.online ? opt('pay', 'online', t('pay_online'), t('pay_online2'), !S.cod) : ''}</fieldset>`}</div><aside class="sm" id="cs"></aside></form></div>`
   },
   account() {
-    if (!ME) return gate('/account')
+    if (!ME) return S.google ? gate('/account') + (mine().length ? `<h2 class="sh">${t('my_orders')}</h2><div id="gu"><p class="wait">${t('loading')}</p></div>` : '') : `<header class="hh"><h1>${t('my_orders')}</h1></header><div id="gu">${mine().length ? `<p class="wait">${t('loading')}</p>` : ''}</div>`
     return `<header class="hh"><h1>${t('hello', { name: esc(ME.name) })}</h1></header><div id="ac"><p class="wait">${t('loading')}</p></div>`
   },
   text(k) {
@@ -155,7 +174,7 @@ const V = {
       : o.status === 'new' ? `<section class="sb wt"><span class="pu"></span><div><h2>${t('wait1')}</h2><p>${t('wait2')}${on ? ' ' + t('wait_pay') : ''}</p>${waShop(msg, t('send_too'))}</div></section>`
       : D?.kind === 'upi' ? `<section class="upi"><img src="${BASE}/api/orders/${esc(o.id)}/upi.svg?a=${o.total}" alt="UPI QR" width="200" height="200"><div><h2>${t('pay_upi', { m })}</h2><p>${t('pay_upi2')}</p><a class="btn rd ph0" href="${esc(D.url)}">${t('open_upi')}</a>${ref}</div></section>`
       : D ? `<section class="upi"><div><h2>${o.status === 'accepted' ? t('acc1') : t('pay_online')}</h2><p>${t('pay_safe')}</p><button class="btn y" data-pay>${t('pay_now', { m })}</button>${D.kind === 'link' ? ref : ''}</div></section>`
-      : o.status === 'done' ? `<section class="sb ok">${ic('ok', 30)}<div><h2>${t('done1')}</h2>${o.paid ? `<p>${t('paid')}</p>` : ''}</div></section>`
+      : o.status === 'done' ? `<section class="sb ok">${ic('ok', 30)}<div><h2>${t('done1')}</h2>${o.paid ? `<p>${t('paid')}</p>` : ''}<p>${t('bad_change')}</p>${waShop(`नमस्ते, ऑर्डर नंबर ${o.no} में सामान गलत, कम या खराब मिला है:\n${o.items.map(i => `${i.name}: ${i.q} ${i.unit}`).join('\n')}\n${location.origin}/o/${o.id}`, t('ask_shop'))}</div></section>`
       : o.status === 'accepted' || o.paid ? `<section class="sb ok">${ic('ok', 30)}<div><h2>${t(o.paid ? 'paid_thanks' : 'acc1')}</h2>${o.status === 'done' ? '' : `<p>${t('acc2')}</p>`}</div></section>` : ''
     return `<div class="fit ord${billed ? ' bl' : ''}"><header class="hh"><h1>${t('order_no', { n: o.no })}</h1>${dead ? '' : `<ol class="tk">${F.map((f, i) => `<li class="${i <= at ? 'y' : ''}" ${i === at ? 'aria-current="step"' : ''}>${t(f[1])}</li>`).join('')}</ol>`}</header><div class="two"><div class="ob">${box}${o.photo ? `<figure class="dp"><img src="${BASE}/api/orders/${esc(o.id)}/photo?v=${o.photo}" alt="${t('done_ph')}"><figcaption>${t('done_ph')}</figcaption></figure>` : ''}${S.push && !dead && o.status !== 'done' && 'PushManager' in window && 'serviceWorker' in navigator ? `<p class="pb" id="pb">${store('kirana-push-' + o.id) ? `<span class="good">${ic('bell')} ${t('push_ok')}</span>` : `<button class="btn w" data-push>${ic('bell')}${t('push_on')}</button>`}</p>` : ''}</div><div class="ot">${billed ? bill(o) : `<ul class="ln">${o.items.map(i => { const p = M.get(i.id) || i; return `<li><span class="pic" style="--c:${CC[p.cat] || '#45525e'}">${art(p)}</span><div><b>${nm({ ...p, name: i.name })}</b><span class="mu">${qty(i.q, i.unit)}</span></div><strong>${money(i.amt)}</strong></li>` }).join('')}</ul>`}</div><aside class="sm"><dl><dt>${t('items')}</dt><dd>${money(o.sub)}</dd>${o.mode === 'pickup' ? '' : `<dt>${t('delivery')}</dt><dd>${o.ship ? money(o.ship) : t('free')}</dd>`}<dt class="t">${t('total')}</dt><dd class="t">${m}</dd></dl><p>${o.paid ? t('paid') : t(on ? 'pay_online' : 'pay_cod')}</p><p class="mu">${esc(o.name)}, ${esc(o.mobile)}${o.address ? `<br>${esc(o.address)} ${esc(o.pin)}` : ''}${o.slot ? `<br>${esc(o.slot)}` : ''}<br>${when(o.created)}</p>${o.status === 'new' ? '' : waShop(msg, t('whatsapp'))}<button class="btn w" data-again>${t('again')}</button>${o.status === 'new' ? `<button class="btn tb" data-cancel>${t('cancel')}</button>` : ''}<p class="mu">${t('keep_page')}</p></aside></div></div>`
   }
@@ -174,7 +193,7 @@ function coSum() {
 async function account() {
   try {
     const d = await call('/me'); ME = d.me; const box = $('#ac'); if (!box) return
-    box.innerHTML = `<div class="two"><div><h2 class="sh">${t('my_orders')}</h2>${d.orders.length ? `<ul class="ol">${d.orders.map(o => `<li>${link('/o/' + esc(o.id), '', `<b>${t('order_no', { n: o.no })}</b><span>${when(o.created)}</span><span>${o.items.slice(0, 3).map(i => nm(M.get(i.id) || i)).join(', ')}${o.items.length > 3 ? ' ' + t('and_n', { n: o.items.length - 3 }) : ''}</span><em class="s-${o.status}">${t('s_' + o.status)}</em><strong>${money(o.total)}</strong>`)}</li>`).join('')}</ul>` : `<p class="mu">${t('no_orders')}</p>`}</div><aside class="sm"><h2 class="sh">${t('my_info')}</h2><form id="mi" class="fm"><label>${t('name')}<input name="name" required value="${esc(ME.name)}"></label><p class="mu">${esc(ME.email)}</p><label>${t('wa_mobile')} ${waMark}<input name="mobile" type="tel" inputmode="numeric" maxlength="14" value="${esc(ME.mobile)}"></label><label>${t('address')}<textarea name="address" rows="3">${esc(ME.address)}</textarea></label><label>${t('pin')}<input name="pin" maxlength="6" inputmode="numeric" value="${esc(ME.pin)}"></label><button class="btn w">${t('save')}</button></form><button class="btn tb" data-out>${ic('out')}${t('logout')}</button></aside></div>`
+    box.innerHTML = `<div class="two"><div><h2 class="sh">${t('my_orders')}</h2>${d.orders.length ? olist(d.orders) : `<p class="mu">${t('no_orders')}</p>`}</div><aside class="sm"><h2 class="sh">${t('my_info')}</h2><form id="mi" class="fm"><label>${t('name')}<input name="name" required value="${esc(ME.name)}"></label><p class="mu">${esc(ME.email)}</p><label>${t('wa_mobile')} ${waMark}<input name="mobile" type="tel" inputmode="numeric" maxlength="14" value="${esc(ME.mobile)}"></label><label>${t('address')}<textarea name="address" rows="3">${esc(ME.address)}</textarea></label><label>${t('pin')}<input name="pin" maxlength="6" inputmode="numeric" value="${esc(ME.pin)}"></label><button class="btn w">${t('save')}</button></form><button class="btn tb" data-out>${ic('out')}${t('logout')}</button></aside></div>`
   } catch (e) { if (e.code === 401) { ME = null; frame(); go() } else toast(e.message) }
 }
 
@@ -185,11 +204,11 @@ async function go(top = true) {
   FI?.end(); FI = null; cur = null; let title = S.name, html, c0 = ''
   if (p === '/') html = V.home()
   else if (m = p.match(/^\/c\/(.+)$/)) { c0 = m[1]; if (CATS.includes(c0)) { html = V.list(P.filter(x => x.cat === c0), esc(cn(c0)), c0); title = cn(c0) } }
-  else if (p === '/search') { const w = qs.toLowerCase().split(/\s+/).filter(Boolean); html = V.list(P.filter(x => { const s = `${x.name} ${x.en} ${x.cat} ${pn(x)}`.toLowerCase(); return w.every(k => s.includes(k)) }), qs ? `"${esc(qs)}"` : t('items')); title = qs || t('search') }
+  else if (p === '/search') { html = V.list(find(P, qs), qs ? `"${esc(qs)}"` : t('items')); title = qs || t('search') }
   else if ((m = p.match(/^\/p\/(.+)$/)) && M.get(m[1])) { const x = M.get(m[1]); html = V.product(x); title = pn(x); c0 = x.cat }
   else if (p === '/cart') { html = V.cart(); title = t('bag') }
   else if (p === '/checkout') { html = V.checkout(); title = t('finish') }
-  else if (p === '/account' && !STATIC) { html = V.account(); title = t('login') }
+  else if (p === '/account' && !STATIC) { html = V.account(); title = acn() }
   else if (/^\/(about|delivery|returns|privacy|terms)$/.test(p)) { html = V.text(p.slice(1)); title = t(p.slice(1)) }
   else if ((m = p.match(/^\/o\/([\w-]+)$/)) && !STATIC) { const at = location.pathname; try { const o = (await call('/orders/' + m[1])).order; if (location.pathname !== at) return; cur = o; html = V.order(cur); title = t('order_no', { n: cur.no }) } catch (e) { html = `<div class="em"><h1>${esc(e.message)}</h1>${link('/', 'btn k', t('to_shop'))}</div>` } }
   main.innerHTML = html || `<div class="em"><h1>${t('no_page')}</h1>${link('/', 'btn k', t('to_shop'))}</div>`
@@ -197,11 +216,13 @@ async function go(top = true) {
   document.title = title === S.name ? `${S.name} | ${t('home_title')}` : `${title} | ${S.name}`
   const si = $('.sr input'); if (si && document.activeElement !== si) si.value = p === '/search' ? qs : ''
   if ($('#sort')) $('#sort').value = sort
-  if (p === '/account' && ME) account()
+  if (p === '/account' && ME) account(); else if (p === '/account' && $('#gu')) guest().then(L => { const g = $('#gu'); if (g) g.innerHTML = L.length ? olist(L) : `<div class="em"><p>${t('no_orders')}</p>${link('/', 'btn k', t('see_items'))}</div>` })
+  if (p === '/') running()
   coSum(); bar(); turnPages(); document.querySelectorAll('input[type=tel]').forEach(waCheck); over()
   if (p === '/search' && !qs && top) si?.focus({ preventScroll: true })
   scrollTo(0, keep); where = location.pathname + location.search; fresh()
 }
+const pick = (k, v) => { const q = new URLSearchParams(location.search); v ? q.set(k, v) : q.delete(k); if (k === 'k') q.delete('b'); const s = q.toString(); history.replaceState(null, '', location.pathname + (s ? '?' + s : '')); go(false) }
 const nav = p => { history.pushState(null, '', u(p)); go() }
 addEventListener('popstate', () => { if (location.pathname + location.search !== where) go() })
 document.addEventListener('click', async e => {
@@ -209,6 +230,7 @@ document.addEventListener('click', async e => {
   if (a && a.origin === location.origin && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && (a.pathname + '/').startsWith(BASE + '/') && !a.hash) { e.preventDefault(); const open = () => { if (a.href !== location.href) history.pushState(null, '', a.href); const d = go(); if (!/\/search$/.test(a.pathname)) main.focus({ preventScroll: true }); return d }; swap(a, open); return }
   const to = e.target.closest('[data-to]'); if (to) return $(to.dataset.to).scrollIntoView({ behavior: 'smooth' })
   const tb = e.target.closest('[data-tab]'); if (tb) { showTab(tb.dataset.tab); tb.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); return }
+  const kd = e.target.closest('[data-kind]'); if (kd) return pick('k', kd.dataset.kind)
   const wk = e.target.closest('[data-walk]'); if (wk) return FI?.go(+wk.dataset.walk)
   const ad = e.target.closest('[data-add]')
   if (ad) {
@@ -242,6 +264,7 @@ document.addEventListener('click', async e => {
 const draft = () => { const f = $('#co'); if (f) { const b = Object.fromEntries(new FormData(f)); store('kirana-me', { name: b.name, mobile: b.mobile, address: b.address, pin: b.pin }) } }
 document.addEventListener('change', async e => {
   const x = e.target
+  if (x.id === 'brand') pick('b', x.value)
   if (x.id === 'sort') { sort = x.value; reset(); go(false) }
   if (x.name === 'mode') coSum()
   if ('lang' in x.dataset) { draft(); try { await setLang(x.value, true) } catch { x.value = lang; return toast(t('e_net')) } frame(); go(false) }
@@ -261,7 +284,7 @@ document.addEventListener('submit', async e => {
       const s = sums(b.mode); draft()
       if (STATIC) { if (!S.whatsapp) throw new Error(t('closed')); location.href = wa(S.whatsapp, `नया ऑर्डर\n${lines().map(l => `${l.p.name}: ${l.q} ${l.p.unit} = ${money(l.p.price * l.q)}`).join('\n')}\nकुल ${money(s.total)}\n\n${b.name}, ${b.mobile}\n${b.mode === 'delivery' ? `${b.address} ${b.pin}` : 'दुकान से लूँगा'}\n${b.slot || ''}\n${b.note || ''}`); return }
       const { order } = await call('/orders', { ...b, lang, items: lines().map(l => ({ id: l.p.id, q: l.q })), total: s.total })
-      cart = {}; store(K('kirana-cart'), cart); store(K('kirana-orders'), [order.id, ...(store(K('kirana-orders')) || [])].slice(0, 20)); load().then(count).catch(() => {}); nav('/o/' + order.id); toast(t('t_got')); return
+      cart = {}; store(K('kirana-cart'), cart); keep(order); store(K('kirana-orders'), [order.id, ...(store(K('kirana-orders')) || [])].slice(0, 20)); load().then(count).catch(() => {}); nav('/o/' + order.id); toast(t('t_got')); return
     }
     if (f.id === 'mi') { ME = (await call('/me', b)).me; frame(); toast(t('saved')); account(); return }
     if (f.id === 'rf') { cur = (await call(`/orders/${cur.id}/ref`, b)).order; main.innerHTML = V.order(cur); toast(t('t_ref')); return }

@@ -59,7 +59,7 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
   const view = (s, p) => {
     const w = s.web || {}, yes = k => w[k] !== false, online = !!p && yes('online'), cod = yes('cod') || !online, delivery = yes('delivery')
     const lk = look(w.design, w.color)
-    return { design: lk.k, color: lk.c, tag: str(w.tag, 120), name: s.n, whatsapp: /^[6-9]\d{9}$/.test(s.ph) ? s.ph : '', address: s.ad, gstin: s.gs, open: s.active && !w.off && /^[6-9]\d{9}$/.test(s.ph), tagline: str(w.about, 600), hours: str(w.hours), delivery, pickup: yes('pickup') || !delivery, cod, online, upi: online && p.kind === 'upi', deliveryFee: num(w.fee), freeAbove: num(w.freeAbove), minOrder: num(w.minOrder), pins: str(w.pins, 1500), slots: str(w.slots, 1500), fssai: str(w.fssai, 40), lang: str(w.lang, 5) || 'hi', notice: str(w.notice, 200), email: str(w.email), owner: str(w.owner), returns: str(w.returns, 1500) }
+    return { design: lk.k, color: lk.c, tag: str(w.tag, 120), name: s.n, whatsapp: /^[6-9]\d{9}$/.test(s.ph) ? s.ph : '', address: s.ad, gstin: s.gs, locked: !!s.lic && new Date(s.lic) <= new Date(), open: !(s.lic && new Date(s.lic) <= new Date()) && s.active && !w.off && /^[6-9]\d{9}$/.test(s.ph), tagline: str(w.about, 600), hours: str(w.hours), delivery, pickup: yes('pickup') || !delivery, cod, online, upi: online && p.kind === 'upi', deliveryFee: num(w.fee), freeAbove: num(w.freeAbove), minOrder: num(w.minOrder), pins: str(w.pins, 1500), slots: str(w.slots, 1500), fssai: str(w.fssai, 40), lang: str(w.lang, 5) || 'hi', notice: str(w.notice, 200), email: str(w.email), owner: str(w.owner), returns: str(w.returns, 1500) }
   }
   const load = async req => {
     const [p, F, c] = await Promise.all([payRow(req.shop), q("select p,v from kirana_app.photos where shop=$1 and p in ('_logo','_cover')", [req.shop.id]), settings()]), img = k => { const f = F.find(x => x.p === k); return f ? `${k}?v=${f.v}` : '' }
@@ -171,7 +171,7 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
     const u = str(req.body.ref, 40).replace(/\s/g, ''), o = await order(req), p = await payRow(req.shop); need(/^[\w-]{6,40}$/.test(u), 'e_ref'); need(owes(o) && ['upi', 'link'].includes(p?.kind), 'e_nopay', 409)
     const [n] = await q('update kirana_app.orders set pay_how=$2,pay_ref=$3 where id=$1 and not paid returning *', [o.id, p.kind, u]); ring(o.id); res.json({ order: pubOrder(n || o, p) })
   })
-  api.get('/orders/:id/photo', async (req, res) => { const o = await order(req), [f] = await q('select type,data from kirana_app.proofs where ord=$1', [o.id]); if (!f || !/^image\/(webp|jpeg|png)$/.test(f.type)) return res.status(404).end(); res.set('Cache-Control', 'private,max-age=86400').type(f.type).send(Buffer.from(f.data)) })
+  api.get('/orders/:id/photo', async (req, res) => { const o = await order(req), [f] = +o.proof > 0 ? await q('select type,data from kirana_app.proofs where ord=$1', [o.id]) : []; if (!f || !/^image\/(webp|jpeg|png)$/.test(f.type)) return res.status(404).end(); res.set('Cache-Control', 'private,max-age=86400').type(f.type).send(Buffer.from(f.data)) })
   // मोबाइल पर सूचना: सिर्फ़ ब्राउज़र बनाने वालों के अपने पते माने जाते हैं
   const PUSH = /^https:\/\/(fcm\.googleapis\.com|[\w.-]+\.push\.services\.mozilla\.com|[\w.-]+\.push\.apple\.com|[\w.-]+\.notify\.windows\.com)\//
   api.post('/orders/:id/push', async (req, res) => {
