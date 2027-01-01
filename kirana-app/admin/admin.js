@@ -51,5 +51,8 @@ async function main() {
   $('#q').addEventListener('input', e => { q = e.target.value; list() }); $('#out').addEventListener('click', async () => { await api('out').catch(() => {}); login() })
   $('#list').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const s = shops.find(x => x.id === (b.dataset.o || b.dataset.s)); if (b.dataset.o) detail(s); else share(s) }); list()
 }
-async function start() { const code = /[#&]setup=([\w-]+)/.exec(location.hash)?.[1]; try { const s = await api('state'); if (code && !s.in) return setup(code); if (s.in) return await main(); login() } catch (e) { root.innerHTML = `<div class="one"><section class="col"><h2>किराना एडमिन</h2><p>${esc(e.message)}</p><button type="button" class="pri" id="re">फिर कोशिश करें</button></section></div>`; $('#re').addEventListener('click', () => location.reload()) } }
+/** पासवर्ड अभी बना ही नहीं: पासवर्ड का खाना न दिखे, वरना लोग डिफ़ॉल्ट पासवर्ड ढूँढते हैं */
+const first = () => { $('dialog')?.remove(); root.innerHTML = '<div class="one"><section class="col"><h2>एडमिन पासवर्ड अभी बना नहीं है</h2><p>इसका कोई डिफ़ॉल्ट पासवर्ड नहीं है। पासवर्ड आप खुद बनाएँगे।</p><p>आपको चैट में जो एडमिन लिंक मिला है, उसे दबाएँ। उसके आखिर में <b>#setup=</b> लिखा है। वहीं नया पासवर्ड बनाने का पेज खुलेगा।</p></section></div>' }
+async function start() { const code = /[#&]setup=([\w-]+)/.exec(location.hash)?.[1]; try { const s = await api('state'); if (code && !s.in) return setup(code); if (s.in) return await main(); s.ready ? login() : first() } catch (e) { root.innerHTML = `<div class="one"><section class="col"><h2>किराना एडमिन</h2><p>${esc(e.message)}</p><button type="button" class="pri" id="re">फिर कोशिश करें</button></section></div>`; $('#re').addEventListener('click', () => location.reload()) } }
+addEventListener('hashchange', () => { if (/[#&]setup=/.test(location.hash)) start() })
 start()
