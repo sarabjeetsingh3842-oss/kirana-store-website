@@ -31,8 +31,15 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     buildFilter:
-      ignoredPaths:
-        - kirana-app/**
+      # schema.sql दोनों चलाते हैं: वह बदले तो वेबसाइट भी नई बने, वरना जागते ही पुराना ढाँचा लौटा देगी
+      paths:
+        - server/**
+        - public/**
+        - data/**
+        - package.json
+        - package-lock.json
+        - render.yaml
+        - kirana-app/schema.sql
     envVars:
       - fromGroup: kirana-shared
       - key: NODE_VERSION
