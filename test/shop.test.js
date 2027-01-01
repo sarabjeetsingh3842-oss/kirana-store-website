@@ -188,5 +188,6 @@ test('हर सामान पर असली फ़ोटो', async () => {
   assert.equal(picOf('Tata Salt 500g', '', 'तेल-मसाला'), picOf('Tata Salt 1kg', '', 'तेल-मसाला'))
   for (const n of ['Kuch Naya Cheez 5kg', 'नया सामान', 'XYZ Soap 90g']) assert.ok(fs.existsSync(new URL(picOf(n, '', 'साबुन'), pub)), n)
   for (const [n, k] of [['मैगी नूडल 70 ग्राम', 'noodles|p/'], ['सेवई 200 ग्राम', 'sevai'], ['देसी घी', 'ghee'], ['नहाने का साबुन', 'soap']]) assert.match(picOf(n, '', 'और सामान'), new RegExp(k), n)
+  for (const n of ['सरसों का तेल 1 लीटर', 'लाल मिर्च पाउडर']) assert.match(picOf(n, '', 'तेल-मसाला'), /^pics\/k\//, n) // बिना ब्रांड के नाम पर किसी ब्रांड का पैकेट नहीं
   assert.ok(picOf('XYZ Soap 90g', '', 'और सामान').includes('/k/soap'))
 })
