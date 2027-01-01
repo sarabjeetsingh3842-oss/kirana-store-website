@@ -28,6 +28,9 @@ jobs:
           await go('https://kirana-online-shop.onrender.com/', /kirana-store-website-as38/, '.film, .cd, main h1')
           await go('https://kirana-online-admin.onrender.com/', /kirana-app-fk0k.*\/admin/, 'input')
           await go('https://kirana-online-app.onrender.com/', /kirana-app-fk0k/, 'input, button')
+          // हर चालू दुकान: वेबसाइट पर कितना सामान, कितना स्टॉक में
+          const R = 'https://kirana-store-website-as38.onrender.com', map = await (await fetch(R + '/sitemap.xml')).text()
+          for (const u of [...new Set([...map.matchAll(/<loc>[^<]*?(\/d\/[^\/<]+)\//g)].map(m => m[1])), '']) { const r = await fetch(R + u + '/api/shop'), j = await r.json().catch(() => ({})), P = j.products || []; console.log('SHOP', u || '/', r.status, 'items', P.length, 'stock', P.filter(p => p.left > 0).length, 'photo', P.filter(p => p.img).length, 'open', j.shop?.open, 'design', j.shop?.design, 'bytes', +r.headers.get('content-length') || '') }
           await b.close(); process.exit(bad ? 1 : 0)
           X
           node t.mjs
