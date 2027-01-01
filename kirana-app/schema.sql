@@ -29,6 +29,7 @@ create table if not exists kirana_app.orders(
   status text not null default 'new' check (status in ('new','accepted','rejected','packed','out','done','cancelled')), why text not null default '',
   paid boolean not null default false, paid_at timestamptz, pay_how text not null default '', pay_ref text not null default '',
   dev int, rung int not null default 0, rung_at timestamptz, unique (shop, no));
+alter table kirana_app.orders add column if not exists told text not null default '';
 create index if not exists orders_rev on kirana_app.orders(shop, rev);
 create index if not exists orders_open on kirana_app.orders(shop) where status in ('new','accepted','packed','out');
 create or replace function kirana_app.ord_touch() returns trigger language plpgsql as $f$ begin new.rev := nextval('kirana_app.ord_rev'); new.upd := now(); return new; end $f$;
