@@ -50,7 +50,7 @@ create or replace view kirana_app.web_products as
     kirana_app.n(r.d->>'gst') as gst, coalesce(r.d->>'about','') as about, coalesce(r.d->>'ic','box') as ic, coalesce(r.d->>'co','#6d7fa8') as co,
     (select v from kirana_app.photos f where f.shop = r.shop and f.p = r.id) as photo_v,
     greatest(0, kirana_app.n(r.d->>'st') - coalesce((select sum(kirana_app.n(i->>'q')) from kirana_app.orders o, jsonb_array_elements(o.items) i where o.shop = r.shop and o.status in ('new','accepted','packed','out') and i->>'id' = r.id), 0)) as left_q
-  from kirana_app.recs r where r.s = 'P' and r.d is not null and kirana_app.n(r.d->>'sell') > 0 and coalesce(r.d->>'hide','') <> 'true';
+  from kirana_app.recs r where r.s = 'P' and r.d is not null and kirana_app.n(r.d->>'sell') > 0 and coalesce(r.d->>'hide','') <> 'true' and coalesce(r.d->>'po','') <> 'true';
 
 -- सामान पहुँचाने की फ़ोटो। proof = 0 मतलब नहीं है, वरना फ़ोटो का संस्करण। फ़ोटो APP/proof/<ऑर्डर id> पर है।
 alter table kirana_app.orders add column if not exists proof bigint not null default 0;
