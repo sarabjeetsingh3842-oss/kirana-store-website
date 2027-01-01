@@ -1,3 +1,4 @@
+import { SHOTS } from './shots/list.js'
 // सामान की तस्वीरें, जब तक असली फोटो न चढ़े। हर किस्म का अपना आकार, लेबल पर नाम।
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 export const money = n => { const v = Math.round((+n || 0) * 100) / 100; return (v < 0 ? '−' : '') + '₹' + Math.abs(v).toLocaleString('en-IN', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) }
@@ -23,12 +24,14 @@ const SH = {
   soap: (c, n) => `<path d="M14 58l14-14h100l-14 14z" fill="${c}"/><path d="M14 58l14-14h100l-14 14z" fill="rgba(255,255,255,.35)"/><path d="M14 58h100v48H14z" fill="${c}"/><path d="M114 58l14-14v46l-14 16z" fill="${c}"/><path d="M114 58l14-14v46l-14 16z" fill="rgba(0,0,0,.28)"/><rect x="22" y="66" width="84" height="32" rx="16" fill="${W}"/>${label(n, 64, 82, 70, '#14191e', 17)}`,
   tube: (c, n) => `<path d="M10 54h98l10 10v24l-10 10H10z" fill="${c}"/><path d="M10 84h100l8-2v6l-10 10H10z" fill="${D}"/><path d="M10 54h8v44h-8z" fill="${D}"/><rect x="118" y="66" width="14" height="20" rx="3" fill="#14191e"/><rect x="26" y="62" width="76" height="28" rx="3" fill="${W}"/>${label(n, 64, 76, 70, '#14191e', 15)}`
 }
-export const art = p => p.img ? `<img src="${BASE}/img/${esc(p.img)}" alt="" loading="lazy">` : `<svg viewBox="0 0 140 150" aria-hidden="true">${(SH[p.icon] || SH.box)(/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#3a4650', p.name)}</svg>`
+// असली फ़ोटो हो तो वही, नहीं तो तैयार 3D फ़ोटो (जब तक नाम वही है), नहीं तो बना हुआ चित्र
+export const shot = p => !p.img && SHOTS[p.id] === p.name
+export const art = (p, big) => p.img ? `<img class="ph" src="${BASE}/img/${esc(p.img)}" alt="" loading="lazy">` : shot(p) ? `<img class="sh3" src="${BASE}/shots/${big ? 'b' : 's'}/${esc(p.id)}.webp" alt="" width="${big ? 640 : 340}" height="${big ? 640 : 340}" loading="${big ? 'eager' : 'lazy'}" decoding="async">` : `<svg viewBox="0 0 140 150" aria-hidden="true">${(SH[p.icon] || SH.box)(/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#3a4650', p.name)}</svg>`
 
 const IC = { cart: 'M3 4h2l2.400 11h10.200L20 7H6M9 20h.01M17 20h.01', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6L6 18', user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1-5 4-6 8-6s7 1 8 6', ok: 'M5 13l4 4L19 7', wa: 'M4 20l1.300-4A8 8 0 1 1 8 18.800zM9 9c0 3 3 6 6 6l1-1.500-2-1-1 .8c-1-.4-1.800-1.200-2.200-2.200l.8-1-1-2z', back: 'M15 5l-7 7 7 7', truck: 'M2 6h12v10H2zM14 10h4l3 3v3h-7M7 19h.01M17 19h.01', store: 'M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6', phone: 'M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4c-9 2-18-7-16-16', del: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', print: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', home: 'M3 11l9-8 9 8M5 10v10h14V10', list: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', book: 'M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3zM8 4v16', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', shelf: 'M3 4v17M21 4v17M3 11h18M3 19h18M7 11V6h4v5M14 19v-5h4v5', out: 'M10 4H4v16h6M9 12h12M17 8l4 4-4 4', edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', bell: 'M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4' }
 export const ic = (n, s = 20) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[n]}"/></svg>`
 export const wa = (m, t) => `https://wa.me/91${m}?text=${encodeURIComponent(t)}`
-export const when = d => new Date(d).toLocaleString('hi-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })
+export const when = d => new Date(d).toLocaleString('hi-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true })
 export const STATUS = { new: 'नया', packed: 'तैयार', out: 'रास्ते में', done: 'पहुँच गया', cancelled: 'रद्द' }
 export const PAY = { cod: 'सामान मिलने पर नकद', upi: 'UPI', khata: 'उधार खाता' }
 export async function call(url, body, o = {}) {

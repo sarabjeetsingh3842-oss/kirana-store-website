@@ -21,5 +21,6 @@
 - `server/` Node और Express, `public/` पेज, `data/` शुरू का सामान और दुकान की सेटिंग।
 - `npm run static` से `dist/` में बिना सर्वर वाली दुकान बनती है, जिसका ऑर्डर WhatsApp पर जाता है। GitHub Pages के लिए Actions में `github-pages` चलाएँ।
 - `kirana-app/` फ़ोल्डर, अगर हो, तो दुकानदारों का अलग बिलिंग ऐप है।
+- होम पेज की 3D दुकान `public/film/` के फ़्रेम से चलती है (`d` लैपटॉप, `p` मोबाइल), और सामान की 3D फ़ोटो `public/shots/` में हैं। एडमिन से चढ़ाई फ़ोटो इनकी जगह दिखती है।
 
 फ़ॉन्ट: Khand और Mukta (SIL Open Font License)।

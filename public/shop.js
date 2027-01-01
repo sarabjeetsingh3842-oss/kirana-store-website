@@ -1,4 +1,5 @@
-import { esc, money, qty, art, ic, CC, BASE, wa, when, call, toast, waMark, waCheck, PAY } from './art.js'
+import { film, opening, FILM_H } from './film.js'
+import { esc, money, qty, art, shot, ic, CC, BASE, wa, when, call, toast, waMark, waCheck, PAY } from './art.js'
 const $ = s => document.querySelector(s), STATIC = !!window.KIRANA_STATIC, main = $('#main')
 const u = p => BASE + p, link = (p, c, t, x = '') => `<a href="${u(p)}" class="${c}" ${x}>${t}</a>`
 let S, CATS, P = [], M = new Map(), ME = null, sort = 'std'
@@ -25,18 +26,27 @@ function setQ(id, q) {
 const stepper = (p, big) => {
   const q = cart[p.id], a = `data-q="${esc(p.id)}" ${big ? 'data-big' : ''}`
   if (p.left <= 0 || !p.price) return `<span class="st off" ${a}>अभी नहीं है</span>`
-  return q ? `<span class="st on" ${a}><button data-d="-1" aria-label="${esc(p.name)} कम करें">${ic('minus', 18)}</button><b>${qty(q, p.unit)}</b><button data-d="1" aria-label="${esc(p.name)} बढ़ाएँ">${ic('plus', 18)}</button></span>` : `<span class="st" ${a}><button data-d="1" aria-label="${esc(p.name)} झोले में डालें">${ic('plus', 18)}झोले में डालें</button></span>`
+  return q ? `<span class="st on" ${a}><button data-d="-1" aria-label="${esc(p.name)} कम करें">${ic('minus', 18)}</button><b>${qty(q, p.unit)}</b><button data-d="1" aria-label="${esc(p.name)} बढ़ाएँ">${ic('plus', 18)}</button></span>` : `<span class="st" ${a}><button data-d="1" aria-label="${esc(p.name)} झोले में डालें">${ic('plus', 18)}${big ? 'झोले में डालें' : 'डालें'}</button></span>`
 }
 const off = p => p.mrp > p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0
-const card = p => `<article class="cd${p.left <= 0 ? ' no' : ''}" style="--c:${CC[p.cat]}"><a href="${u('/p/' + p.id)}"><div class="pic">${art(p)}</div><h3>${esc(p.name)}</h3></a><p class="pr"><b>${money(p.price)}</b>${p.loose ? `<span>/${esc(p.unit)}</span>` : ''}${off(p) ? `<s>${money(p.mrp)}</s>` : ''}</p>${stepper(p)}</article>`
+const card = p => `<article class="cd${p.left <= 0 ? ' no' : ''}" style="--c:${CC[p.cat]}"><a href="${u('/p/' + p.id)}"><div class="pic">${art(p)}${off(p) >= 5 ? `<em class="of">${off(p)}% कम</em>` : ''}</div><h3>${esc(p.name)}</h3></a><div class="cf"><p class="pr"><b>${money(p.price)}</b>${p.loose ? `<span>/${esc(p.unit)}</span>` : ''}${off(p) ? `<s>${money(p.mrp)}</s>` : ''}</p>${stepper(p)}</div></article>`
+const mini = p => `<div class="mi"><a href="${u('/p/' + p.id)}" aria-label="${esc(p.name)}">${art(p)}</a><div><b>${esc(p.name)}</b><span>${money(p.price)}${p.loose ? '/' + esc(p.unit) : ''}</span></div>${stepper(p)}</div>`
 const grid = L => `<div class="gr">${L.map(card).join('')}</div>`
 
 // ---------- ऊपर और नीचे ----------
 function frame() {
-  $('#hd').innerHTML = `${S.notice ? `<p class="nt">${esc(S.notice)}</p>` : ''}<div class="top">${link('/', 'lg', esc(S.name))}<form class="sr" role="search"><input name="q" type="search" placeholder="सामान खोजें, जैसे आटा या maggi" aria-label="सामान खोजें" autocomplete="off"><button aria-label="खोजें">${ic('search')}</button></form>${STATIC ? '' : link('/account', 'hb', `${ic('user')}<span>${ME ? esc(ME.name.split(' ')[0]) : 'लॉगिन'}</span>`)}${link('/cart', 'hb ct', `${ic('cart')}<span>झोला</span><b id="cn"></b>`)}</div><nav class="cn" aria-label="सामान की किस्में">${CATS.map(c => link('/c/' + encodeURIComponent(c), '', esc(c), `style="--c:${CC[c]}" data-cat="${esc(c)}"`)).join('')}</nav>`
+  const nt = S.notice || (S.open || STATIC ? '' : 'दुकान की तैयारी चल रही है। भाव नमूने के हैं, ऑर्डर जल्द शुरू होंगे।')
+  $('#hd').innerHTML = `${nt ? `<p class="nt">${esc(nt)}</p>` : ''}<div class="top">${link('/', 'lg', `<img src="${u('/icon.png')}" alt="" width="38" height="38"><span>${esc(S.name)}<i class="dot"></i></span>`)}<form class="sr" role="search"><input name="q" type="search" placeholder="आटा, maggi, साबुन… खोजें" aria-label="सामान खोजें" autocomplete="off"><button aria-label="खोजें">${ic('search')}</button></form>${STATIC ? '' : link('/account', 'hb', `${ic('user', 22)}<span>${ME ? esc(ME.name.split(' ')[0]) : 'लॉगिन'}</span>`)}${link('/cart', 'hb ct', `${ic('cart', 22)}<span>झोला</span><b id="cn"></b>`)}</div><nav class="cn" aria-label="सामान की किस्में">${CATS.map(c => link('/c/' + encodeURIComponent(c), '', esc(c), `style="--c:${CC[c]}" data-cat="${esc(c)}"`)).join('')}</nav>`
   const tel = S.phone || S.whatsapp
-  $('#ft').innerHTML = `<div class="fi"><div><h2>${esc(S.name)}</h2>${S.address ? `<p>${esc(S.address).replace(/\n/g, '<br>')}</p>` : ''}<p>${esc(S.hours)}</p>${S.gstin ? `<p>GSTIN ${esc(S.gstin)}</p>` : ''}${S.fssai ? `<p>FSSAI ${esc(S.fssai)}</p>` : ''}</div><div class="fc">${tel ? `<a class="btn w" href="tel:+91${esc(tel)}">${ic('phone')}फ़ोन करें</a>` : ''}${S.whatsapp ? `<a class="btn g" href="${wa(S.whatsapp, `नमस्ते ${S.name}`)}" target="_blank" rel="noopener">${ic('wa')}WhatsApp करें</a>` : ''}</div><nav aria-label="दुकान की जानकारी">${[['about', 'दुकान के बारे में'], ['delivery', 'डिलीवरी'], ['returns', 'वापसी और पैसे वापस'], ['privacy', 'आपकी जानकारी'], ['terms', 'नियम']].map(([k, t]) => link('/' + k, '', t)).join('')}</nav></div>`
+  $('#ft').innerHTML = `<p class="fb">${esc(S.name)}<span class="dot"></span></p><div class="fi"><div><p>${esc(S.tagline)}</p>${S.address ? `<p>${esc(S.address).replace(/\n/g, '<br>')}</p>` : ''}<p>${esc(S.hours)}</p>${S.gstin ? `<p>GSTIN ${esc(S.gstin)}</p>` : ''}${S.fssai ? `<p>FSSAI ${esc(S.fssai)}</p>` : ''}${tel ? `<div class="bs"><a class="btn gl" href="tel:+91${esc(tel)}">${ic('phone')}फ़ोन करें</a>${S.whatsapp ? `<a class="btn g" href="${wa(S.whatsapp, `नमस्ते ${S.name}`)}" target="_blank" rel="noopener">${ic('wa')}WhatsApp करें</a>` : ''}</div>` : ''}</div><nav aria-label="सामान">${CATS.map(c => link('/c/' + encodeURIComponent(c), '', esc(c))).join('')}</nav><nav aria-label="दुकान की जानकारी">${[['about', 'दुकान के बारे में'], ['delivery', 'डिलीवरी'], ['returns', 'वापसी और पैसे वापस'], ['privacy', 'आपकी जानकारी'], ['terms', 'नियम']].map(([k, t]) => link('/' + k, '', t)).join('')}</nav></div>`
   count()
+}
+// सामान की फ़ोटो उड़कर झोले में जाती है
+function fly(s) {
+  const im = s.closest('.cd,.mi,.pd')?.querySelector('img'), c = $('.ct'); if (!im || !c || matchMedia('(prefers-reduced-motion:reduce)').matches) return
+  const a = im.getBoundingClientRect(), b = c.getBoundingClientRect(), g = im.cloneNode(); g.className = 'fly'; g.style.cssText = `left:${a.left}px;top:${a.top}px;width:${a.width}px;height:${a.height}px`; document.body.append(g)
+  const x = b.left + b.width / 2 - a.left - a.width / 2, y = b.top + b.height / 2 - a.top - a.height / 2
+  g.animate([{ transform: 'none' }, { transform: `translate(${x * .5}px,${Math.min(y, 0) * .6 - 60}px) scale(.6) rotate(-10deg)`, offset: .5 }, { transform: `translate(${x}px,${y}px) scale(.08)`, opacity: .6 }], { duration: 620, easing: 'cubic-bezier(.4,0,.3,1)' }).onfinish = () => { g.remove(); c.animate([{ scale: 1 }, { scale: 1.18 }, { scale: 1 }], 260) }
 }
 const count = () => { const n = lines().length, e = $('#cn'); if (e) { e.textContent = n || ''; e.hidden = !n } }
 function bar() {
@@ -44,31 +54,43 @@ function bar() {
   $('#bar').innerHTML = show ? link('/cart', '', `<span>${s.n} सामान, <b>${money(s.sub)}</b>${!STATIC && S.freeAbove > s.sub ? `<small>${money(S.freeAbove - s.sub)} और लें, डिलीवरी मुफ़्त</small>` : ''}</span><span class="go">झोला देखें</span>`) : ''
   document.body.classList.toggle('hasbar', !!show)
 }
-const closed = () => S.open || STATIC ? '' : `<p class="warn">दुकान की वेबसाइट तैयार हो रही है। यहाँ के भाव नमूने के हैं और ऑर्डर अभी बंद हैं।</p>`
+const closed = () => S.open || STATIC ? '' : `<p class="warn">ऑर्डर अभी बंद हैं। दुकान जल्द शुरू होगी।</p>`
 
 // ---------- पेज ----------
 const V = {
   home() {
-    const wall = CATS.map(c => { const L = P.filter(p => p.cat === c), f = [...L.filter(p => p.featured), ...L].filter((p, i, a) => a.indexOf(p) === i).slice(0, 3); return link('/c/' + encodeURIComponent(c), 'tl', `<h2>${esc(c)}</h2><span>${L.length} सामान</span><i>${f.map(art).join('')}</i>`, `style="--c:${CC[c]}"${c === 'अनाज' ? ' data-l' : ''}`) }).join('')
-    const deal = P.filter(p => p.left > 0 && off(p) >= 10).sort((a, b) => off(b) - off(a)).slice(0, 10)
-    return `${closed()}<section class="hero"><div class="say"><h1>घर का राशन,<br>एक झोले में।</h1><p>${esc(S.tagline)}</p><ul>${S.delivery ? `<li>${ic('truck')}${S.freeAbove ? `${money(S.freeAbove)} से ऊपर डिलीवरी मुफ़्त` : `डिलीवरी ${money(S.deliveryFee)}`}</li>` : ''}${S.pickup ? `<li>${ic('store')}दुकान से खुद भी ले सकते हैं</li>` : ''}${S.cod ? `<li>${ic('ok')}सामान मिलने पर पैसे दें</li>` : ''}</ul></div><div class="wall">${wall}</div></section>
-    <section><h2 class="sh">रोज़ का सामान</h2>${grid(P.filter(p => p.featured))}</section>
-    ${deal.length ? `<section><h2 class="sh">MRP से 10% या ज़्यादा कम</h2>${grid(deal)}</section>` : ''}`
+    const T = { 'अनाज': 'आटा, चावल और हर दाल। खुला भी, पैकेट में भी।', 'चाय-चीनी': 'सुबह की पहली चाय यहीं से शुरू होती है।', 'तेल-मसाला': 'सरसों का तेल, घी और रसोई के सारे मसाले।', 'नाश्ता': 'बिस्कुट, नमकीन, नूडल्स और मेवे।', 'साबुन': 'नहाने, धोने और सफ़ाई का पूरा सामान।', 'और सामान': 'माचिस से बल्ब तक, घर की छोटी ज़रूरतें।' }
+    const inCat = c => { const L = P.filter(p => p.cat === c); return [L, [...L.filter(p => p.featured && p.left > 0), ...L.filter(p => p.left > 0), ...L].filter((p, i, a) => a.indexOf(p) === i)] }
+    const walk = ['अनाज', 'चाय-चीनी', 'तेल-मसाला', 'नाश्ता', 'साबुन', 'और सामान'] // फ़िल्म में शेल्फ़ इसी क्रम में हैं
+    const stops = walk.map(c => { const [L, f] = inCat(c); return `<div class="cap" inert><div class="ct1"><h2>${esc(c)}</h2><p>${T[c] || ''}</p>${link('/c/' + encodeURIComponent(c), 'btn gl', `पूरी शेल्फ़ देखें, ${L.length} सामान`)}</div><div class="ms">${f.slice(0, 3).map(mini).join('')}</div></div>` }).join('')
+    const facts = [S.delivery && [ic('truck', 26), S.freeAbove ? `${money(S.freeAbove)} से ऊपर डिलीवरी मुफ़्त` : `डिलीवरी ${money(S.deliveryFee)}`, `कम से कम ${money(S.minOrder)} का ऑर्डर`], S.pickup && [ic('store', 26), 'दुकान से खुद भी लें', 'तैयार होते ही संदेश मिलेगा'], S.cod && [ic('ok', 26), 'सामान मिलने पर पैसे दें', S.upi ? 'या UPI से अभी दें' : 'पहले कुछ नहीं देना'], [ic('bell', 26), 'ऑर्डर कहाँ पहुँचा, सब दिखेगा', 'पैक हुआ, रास्ते में है, पहुँच गया']].filter(Boolean)
+    const deal = P.filter(p => p.left > 0 && off(p) >= 10).sort((a, b) => off(b) - off(a)).slice(0, 12)
+    const wall = CATS.map(c => { const [L, f] = inCat(c); return link('/c/' + encodeURIComponent(c), 'tl', `<h3>${esc(c)}</h3><span>${L.length} सामान</span><i>${f.slice(0, 3).map(p => art(p)).join('')}</i>`, `style="--c:${CC[c]}"`) }).join('')
+    return `<section class="film" style="height:${FILM_H * 100}svh" aria-label="3D दुकान"><div class="scr"><canvas aria-hidden="true"></canvas><img class="still" alt=""><div class="shade"></div>
+      <div class="cap c0 on"><div class="ct1"><h1>घर का सारा राशन,<br>एक ही दुकान से<span class="dot"></span></h1><p>${esc(S.tagline)}</p><div class="bs"><button class="btn rd" data-to="#shelf">सामान देखें</button><button class="btn gl" data-walk="1">दुकान के अंदर चलें</button></div></div></div>
+      ${stops}
+      <div class="cap c7" inert><div class="ct1"><h2>झोला भरिए,<br>घर मँगाइए<span class="dot"></span></h2><p>${S.delivery && S.freeAbove ? `${money(S.freeAbove)} से ऊपर डिलीवरी मुफ़्त।` : ''} ${S.cod ? 'पैसे सामान मिलने पर दें।' : ''}</p><div class="bs">${link('/cart', 'btn rd', 'मेरा झोला')}<button class="btn gl" data-to="#shelf">और सामान देखें</button></div></div></div>
+      <nav class="walk" aria-label="दुकान के हिस्से">${['बाहर', ...walk, 'झोला'].map(t => `<button type="button"><span>${esc(t)}</span></button>`).join('')}</nav></div></section>
+    <section class="bd" id="shelf"><header class="sx"><h2>रोज़ का सामान</h2><p>जो हर घर में हर हफ़्ते लगता है।</p></header>${grid(P.filter(p => p.featured))}</section>
+    <section class="bd"><header class="sx"><h2>किस शेल्फ़ पर चलें?</h2></header><div class="wall">${wall}</div></section>
+    ${deal.length ? `<section class="deal"><header class="sx"><h2>MRP से काफ़ी कम</h2><p>10% या उससे ज़्यादा की बचत वाला सामान।</p></header><div class="rail">${deal.map(card).join('')}</div></section>` : ''}
+    <section class="bd"><header class="sx"><h2>मँगाना बहुत आसान है</h2></header><ol class="how"><li><b>1</b><h3>झोले में डालें</h3><p>शेल्फ़ से सामान चुनें। खुला सामान ${qty(.25, 'किलो')} से तौलकर मिलता है।</p></li><li><b>2</b><h3>पता और समय लिखें</h3><p>नाम, WhatsApp नंबर और कब चाहिए, बस इतना।</p></li><li><b>3</b><h3>दरवाज़े पर पाएँ</h3><p>सामान जाँचें, फिर ${S.cod ? 'नकद' : ''}${S.cod && S.upi ? ' या ' : ''}${S.upi ? 'UPI से' : ''} पैसे दें।</p></li></ol><ul class="fx">${facts.map(f => `<li>${f[0]}<div><b>${f[1]}</b><span>${f[2]}</span></div></li>`).join('')}</ul></section>`
   },
   list(L, title, c) {
     if (sort === 'low') L = [...L].sort((a, b) => a.price - b.price); if (sort === 'high') L = [...L].sort((a, b) => b.price - a.price); if (sort === 'off') L = [...L].sort((a, b) => off(b) - off(a))
     L = [...L.filter(p => p.left > 0), ...L.filter(p => p.left <= 0)]
-    return `${closed()}<div class="lh" ${c ? `style="--c:${CC[c]}"${c === 'अनाज' ? ' data-l' : ''}` : ''}><h1>${title}</h1><span>${L.length} सामान</span><label>क्रम <select id="sort"><option value="std">आम तौर पर</option><option value="low">सस्ता पहले</option><option value="high">महँगा पहले</option><option value="off">ज़्यादा छूट पहले</option></select></label></div>${L.length ? grid(L) : `<div class="em"><p>यह सामान नहीं मिला। दूसरा नाम या अंग्रेज़ी में लिखकर देखें।</p>${S.whatsapp ? `<a class="btn g" target="_blank" rel="noopener" href="${wa(S.whatsapp, 'नमस्ते, मुझे यह सामान चाहिए: ' + (new URLSearchParams(location.search).get('q') || ''))}">${ic('wa')}दुकान से पूछें</a>` : ''}</div>`}`
+    return `<div class="lh${c ? '' : ' pl'}" ${c ? `style="--c:${CC[c]}"` : ''}><h1>${title}</h1><span>${L.length} सामान</span>${c ? `<i aria-hidden="true">${L.filter(shot).slice(0, 4).map(p => art(p)).join('')}</i>` : ''}<label>क्रम <select id="sort"><option value="std">आम तौर पर</option><option value="low">सस्ता पहले</option><option value="high">महँगा पहले</option><option value="off">ज़्यादा छूट पहले</option></select></label></div>${L.length ? grid(L) : `<div class="em"><p>यह सामान नहीं मिला। दूसरा नाम या अंग्रेज़ी में लिखकर देखें।</p>${S.whatsapp ? `<a class="btn g" target="_blank" rel="noopener" href="${wa(S.whatsapp, 'नमस्ते, मुझे यह सामान चाहिए: ' + (new URLSearchParams(location.search).get('q') || ''))}">${ic('wa')}दुकान से पूछें</a>` : ''}</div>`}`
   },
   product(p) {
     const near = P.filter(x => x.cat === p.cat && x.id !== p.id && x.left > 0).sort((a, b) => (b.icon === p.icon) - (a.icon === p.icon)).slice(0, 6)
-    return `${closed()}<nav class="bc" aria-label="रास्ता">${link('/', '', 'दुकान')} / ${link('/c/' + encodeURIComponent(p.cat), '', esc(p.cat))}</nav><section class="pd" style="--c:${CC[p.cat]}"><div class="pic">${art(p)}</div><div><h1>${esc(p.name)}</h1>${p.en ? `<p class="mu" lang="en">${esc(p.en)}</p>` : ''}<p class="bp"><b>${money(p.price)}</b><span>/${esc(p.unit)}</span></p>${off(p) ? `<p class="mu">MRP <s>${money(p.mrp)}</s>, आपकी बचत ${money(p.mrp - p.price)}</p>` : ''}<p class="mu">भाव में सभी कर शामिल हैं</p>${p.loose && p.left > 0 ? `<div class="qs" role="group" aria-label="वज़न चुनें">${[.25, .5, 1, 2, 5].filter(n => n <= p.left).map(n => `<button data-set="${n}" data-id="${esc(p.id)}">${qty(n, p.unit)}<small>${money(p.price * n)}</small></button>`).join('')}</div>` : ''}${stepper(p, 1)}${p.left > 0 && p.left <= 5 ? `<p class="lo">सिर्फ़ ${qty(p.left, p.unit)} बचा है</p>` : ''}${p.about ? `<p class="ab">${esc(p.about).replace(/\n/g, '<br>')}</p>` : ''}</div></section>${near.length ? `<section><h2 class="sh">${esc(p.cat)} में और</h2>${grid(near)}</section>` : ''}`
+    return `<nav class="bc" aria-label="रास्ता">${link('/', '', 'दुकान')} / ${link('/c/' + encodeURIComponent(p.cat), '', esc(p.cat))}</nav><section class="pd" style="--c:${CC[p.cat]}"><div class="stage"><div class="tilt">${art(p, 1)}</div>${off(p) >= 5 ? `<em class="of">${off(p)}% कम</em>` : ''}</div><div class="inf"><h1>${esc(p.name)}</h1>${p.en ? `<p class="mu" lang="en">${esc(p.en)}</p>` : ''}<p class="bp"><b>${money(p.price)}</b><span>/${esc(p.unit)}</span></p>${off(p) ? `<p class="mu">MRP <s>${money(p.mrp)}</s>, आपकी बचत ${money(p.mrp - p.price)}</p>` : ''}<p class="mu">भाव में सभी कर शामिल हैं</p>${p.loose && p.left > 0 ? `<div class="qs" role="group" aria-label="वज़न चुनें">${[.25, .5, 1, 2, 5].filter(n => n <= p.left).map(n => `<button data-set="${n}" data-id="${esc(p.id)}">${qty(n, p.unit)}<small>${money(p.price * n)}</small></button>`).join('')}</div>` : ''}${stepper(p, 1)}${p.left > 0 && p.left <= 5 ? `<p class="lo">सिर्फ़ ${qty(p.left, p.unit)} बचा है</p>` : ''}<ul class="pf">${S.delivery ? `<li>${ic('truck', 22)}${S.freeAbove ? `${money(S.freeAbove)} से ऊपर डिलीवरी मुफ़्त` : `डिलीवरी ${money(S.deliveryFee)}`}</li>` : ''}${S.cod ? `<li>${ic('ok', 22)}सामान मिलने पर पैसे दें</li>` : ''}<li>${ic('back', 22)}गलत या खराब निकले तो बदल देंगे</li></ul>${p.about ? `<p class="ab">${esc(p.about).replace(/\n/g, '<br>')}</p>` : ''}</div></section>${near.length ? `<section><h2 class="sh">${esc(p.cat)} में और</h2>${grid(near)}</section>` : ''}`
   },
   cart() {
     const s = sums(), L = lines()
     if (!L.length) return `<div class="em"><h1>झोला खाली है</h1><p>सामान चुनें, यहाँ जुड़ता जाएगा।</p>${link('/', 'btn k', 'सामान देखें')}</div>`
     const short = S.minOrder - s.sub
-    return `<h1 class="ph">झोला</h1><div class="two"><ul class="ln">${L.map(({ p, q }) => `<li><a href="${u('/p/' + p.id)}" class="pic" style="--c:${CC[p.cat]}" tabindex="-1" aria-hidden="true">${art(p)}</a><div><b>${esc(p.name)}</b><span class="mu">${money(p.price)}/${esc(p.unit)}</span></div>${stepper(p)}<strong>${money(p.price * q)}</strong></li>`).join('')}</ul><aside class="sm"><dl><dt>सामान</dt><dd>${money(s.sub)}</dd>${STATIC ? '' : `<dt>डिलीवरी</dt><dd>${s.ship ? money(s.ship) : 'मुफ़्त'}</dd>`}<dt class="t">कुल</dt><dd class="t">${money(STATIC ? s.sub : s.total)}</dd></dl>${s.save > 0 ? `<p class="sv">MRP से ${money(s.save)} की बचत</p>` : ''}${short > 0 && S.delivery ? `<p class="mu">घर मँगाने के लिए ${money(short)} का सामान और डालें।</p>` : ''}${link('/checkout', 'btn y', 'ऑर्डर करें')}</aside></div>`
+    const pc = S.delivery && S.freeAbove > 0 && !STATIC ? `<div class="fd"><p>${s.sub >= S.freeAbove ? 'आपकी डिलीवरी मुफ़्त है' : `${money(S.freeAbove - s.sub)} का सामान और डालें, डिलीवरी मुफ़्त हो जाएगी`}</p><span><i style="width:${Math.min(100, s.sub / S.freeAbove * 100)}%"></i></span></div>` : ''
+    return `<h1 class="ph">झोला</h1>${pc}<div class="two"><ul class="ln">${L.map(({ p, q }) => `<li><a href="${u('/p/' + p.id)}" class="pic" style="--c:${CC[p.cat]}" tabindex="-1" aria-hidden="true">${art(p)}</a><div><b>${esc(p.name)}</b><span class="mu">${money(p.price)}/${esc(p.unit)}</span></div>${stepper(p)}<strong>${money(p.price * q)}</strong></li>`).join('')}</ul><aside class="sm"><dl><dt>सामान</dt><dd>${money(s.sub)}</dd>${STATIC ? '' : `<dt>डिलीवरी</dt><dd>${s.ship ? money(s.ship) : 'मुफ़्त'}</dd>`}<dt class="t">कुल</dt><dd class="t">${money(STATIC ? s.sub : s.total)}</dd></dl>${s.save > 0 ? `<p class="sv">MRP से ${money(s.save)} की बचत</p>` : ''}${short > 0 && S.delivery ? `<p class="mu">घर मँगाने के लिए ${money(short)} का सामान और डालें।</p>` : ''}${link('/checkout', 'btn y', 'ऑर्डर करें')}</aside></div>`
   },
   checkout() {
     if (!lines().length) return V.cart()
@@ -112,10 +134,10 @@ async function account() {
 }
 
 // ---------- रास्ता ----------
-let cur = null
+let cur = null, FI = null
 async function go(top = true) {
   let p = decodeURIComponent(location.pathname.slice(BASE.length)) || '/', m; const qs = new URLSearchParams(location.search).get('q') || ''
-  cur = null; let title = S.name, html, cat = ''
+  FI?.end(); FI = null; cur = null; let title = S.name, html, cat = ''
   if (p === '/') html = V.home()
   else if (m = p.match(/^\/c\/(.+)$/)) { cat = m[1]; if (CATS.includes(cat)) { html = V.list(P.filter(x => x.cat === cat), esc(cat), cat); title = cat } }
   else if (p === '/search') { const w = qs.toLowerCase().split(/\s+/).filter(Boolean); html = V.list(P.filter(x => { const t = `${x.name} ${x.en} ${x.cat}`.toLowerCase(); return w.every(k => t.includes(k)) }), `"${esc(qs)}"`); title = qs }
@@ -126,6 +148,7 @@ async function go(top = true) {
   else if (/^\/(about|delivery|returns|privacy|terms)$/.test(p)) html = V.text(p.slice(1))
   else if ((m = p.match(/^\/order\/([\w-]+)$/)) && !STATIC) { const at = location.pathname; try { cur = (await call('/orders/' + m[1])).order; if (location.pathname !== at) return; html = V.order(cur); title = 'ऑर्डर ' + cur.id } catch (e) { html = `<div class="em"><h1>${esc(e.message)}</h1>${link('/', 'btn k', 'दुकान पर जाएँ')}</div>` } }
   main.innerHTML = html || `<div class="em"><h1>यह पेज नहीं मिला</h1>${link('/', 'btn k', 'दुकान पर जाएँ')}</div>`
+  document.body.classList.toggle('home', p === '/'); if (p === '/') FI = film($('.film'), BASE)
   document.title = title === S.name ? `${S.name} | घर बैठे किराना मँगाएँ` : `${title} | ${S.name}`
   document.querySelectorAll('.cn a').forEach(a => a.toggleAttribute('aria-current', a.dataset.cat === cat))
   const si = $('.sr input'); if (si && document.activeElement !== si) si.value = p === '/search' ? qs : ''
@@ -139,8 +162,10 @@ addEventListener('popstate', () => go(false))
 document.addEventListener('click', async e => {
   const a = e.target.closest('a[href]')
   if (a && a.origin === location.origin && !a.target && !e.metaKey && !e.ctrlKey && !e.shiftKey && a.pathname.startsWith(BASE + '/') && !/^\/(api|admin)/.test(a.pathname) && !a.hash) { e.preventDefault(); if (a.href !== location.href) history.pushState(null, '', a.href); go(); main.focus({ preventScroll: true }); return }
+  const to = e.target.closest('[data-to]'); if (to) return $(to.dataset.to).scrollIntoView({ behavior: 'smooth' })
+  const wk = e.target.closest('[data-walk]'); if (wk) return FI?.go(+wk.dataset.walk)
   const d = e.target.closest('[data-d]')
-  if (d) { const s = d.closest('[data-q]'), id = s.dataset.q, big = 'big' in s.dataset, q = cart[id] || 0, p = M.get(id), dir = +d.dataset.d, host = s.parentElement; setQ(id, q ? q + step(p, q, dir) : p.loose ? Math.min(1, p.left) : 1); if (location.pathname === u('/cart')) { const y = scrollY; main.innerHTML = V.cart(); scrollTo(0, y); main.querySelector(`[data-q="${CSS.escape(id)}"] [data-d="${dir}"]`)?.focus() } else host.querySelector(`[data-q] [data-d="${dir}"], [data-q] button`)?.focus({ preventScroll: true }); return }
+  if (d) { const s = d.closest('[data-q]'), id = s.dataset.q, big = 'big' in s.dataset, q = cart[id] || 0, p = M.get(id), dir = +d.dataset.d, host = s.parentElement; if (dir > 0) fly(s); setQ(id, q ? q + step(p, q, dir) : p.loose ? Math.min(1, p.left) : 1); if (location.pathname === u('/cart')) { const y = scrollY; main.innerHTML = V.cart(); scrollTo(0, y); main.querySelector(`[data-q="${CSS.escape(id)}"] [data-d="${dir}"]`)?.focus() } else host.querySelector(`[data-q] [data-d="${dir}"], [data-q] button`)?.focus({ preventScroll: true }); return }
   const w = e.target.closest('[data-set]'); if (w) return setQ(w.dataset.id, +w.dataset.set)
   if (e.target.closest('[data-again]')) { let n = 0; for (const i of cur.items) { const p = M.get(i.id); if (p?.left > 0 && p.price) { cart[i.id] = Math.min(i.q, p.left); n++ } } store('kirana-cart', cart); toast(n < cur.items.length ? 'जो सामान अभी है, वह झोले में डाल दिया' : 'सारा सामान झोले में डाल दिया'); count(); return nav('/cart') }
   const c = e.target.closest('[data-cancel]')
@@ -170,4 +195,7 @@ document.addEventListener('submit', async e => {
 })
 setInterval(async () => { if (cur && !document.hidden && !['done', 'cancelled'].includes(cur.status) && !main.contains(document.activeElement?.closest('input'))) { try { const o = (await call('/orders/' + cur.token)).order; if (cur && o.token === cur.token && (o.status !== cur.status || o.paid !== cur.paid)) { cur = o; main.innerHTML = V.order(o) } } catch {} } }, 30000)
 
+document.addEventListener('pointermove', e => { const t = e.pointerType === 'mouse' && e.target.closest('.stage'); if (t) { const r = t.getBoundingClientRect(); t.style.setProperty('--rx', ((e.clientX - r.left) / r.width - .5) * 16 + 'deg'); t.style.setProperty('--ry', (.5 - (e.clientY - r.top) / r.height) * 10 + 'deg') } })
+const over = () => document.body.classList.toggle('scrolled', scrollY > innerHeight * (FILM_H - 1) - 40); addEventListener('scroll', over, { passive: true })
+if (document.documentElement.classList.contains('opn')) opening(); else $('#op')?.remove()
 try { await load(); frame(); await go() } catch (e) { main.innerHTML = `<div class="em"><h1>दुकान अभी नहीं खुली</h1><p>${esc(e.message)}</p><button class="btn k" id="rt">फिर कोशिश करें</button></div>`; $('#rt').addEventListener('click', () => location.reload()) }

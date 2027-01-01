@@ -364,7 +364,7 @@ export function createApp({ db, adminPassword, temp = false, origin = '' }) {
 
   // ---------- पेज ----------
   app.get('/img/:id', async (req, res) => { const [i] = await q('select type,data from images where id=$1', [req.params.id]); if (!i) return res.status(404).end(); res.set('Cache-Control', 'public,max-age=31536000,immutable').type(i.type).send(Buffer.from(i.data)) })
-  app.use(express.static(PUB, { index: false, setHeaders: (res, f) => res.set('Cache-Control', /fonts/.test(f) ? 'public,max-age=31536000,immutable' : 'no-cache') }))
+  app.use(express.static(PUB, { index: false, setHeaders: (res, f) => res.set('Cache-Control', /fonts/.test(f) ? 'public,max-age=31536000,immutable' : /\.webp$|og\.jpg$/.test(f) ? 'public,max-age=604800' : 'no-cache') }))
   const site = req => origin || `${req.protocol}://${req.get('host')}`
   const h = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
   const shell = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8')
@@ -373,7 +373,7 @@ export function createApp({ db, adminPassword, temp = false, origin = '' }) {
     const ps = await q('select id from products where active'), u = ['/', ...CATS.map(c => '/c/' + encodeURIComponent(c)), ...ps.map(p => '/p/' + p.id), '/about', '/delivery', '/returns', '/privacy', '/terms']
     res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${u.map(x => `<url><loc>${h(site(req) + x)}</loc></url>`).join('')}</urlset>`)
   })
-  app.get('/manifest.webmanifest', async (req, res) => { const s = await settings(); res.type('application/manifest+json').send({ name: s.name, short_name: s.name.slice(0, 20), start_url: '/', display: 'standalone', background_color: '#ffffff', theme_color: '#14191e', icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png' }] }) })
+  app.get('/manifest.webmanifest', async (req, res) => { const s = await settings(); res.type('application/manifest+json').send({ name: s.name, short_name: s.name.slice(0, 20), start_url: '/', display: 'standalone', background_color: '#04151a', theme_color: '#04151a', icons: [{ src: '/icon.png', sizes: '512x512', type: 'image/png' }] }) })
   app.get('/admin', (req, res) => res.set({ 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' }).sendFile(path.join(PUB, 'admin.html')))
   app.get('/{*any}', async (req, res) => {
     const s = await settings(), m = /^\/p\/([\w-]+)$/.exec(req.path)
@@ -387,7 +387,7 @@ export function createApp({ db, adminPassword, temp = false, origin = '' }) {
       } else code = 404
     } else if (!/^\/(|cart|checkout|account|about|delivery|returns|privacy|terms|search|order\/[\w-]+|c\/[^/]+)$/.test(req.path)) code = 404
     if (req.path.startsWith('/order/')) extra += '<meta name="robots" content="noindex">'
-    const html = shell.replace('<!--head-->', () => `<title>${h(title)}</title><meta name="description" content="${h(desc)}"><meta property="og:title" content="${h(title)}"><meta property="og:description" content="${h(desc)}">${extra}`)
+    const html = shell.replace('<!--head-->', () => `<title>${h(title)}</title><meta name="description" content="${h(desc)}"><meta property="og:title" content="${h(title)}"><meta property="og:description" content="${h(desc)}"><meta property="og:type" content="website"><meta property="og:site_name" content="${h(s.name)}"><meta name="twitter:card" content="summary_large_image">${/og:image/.test(extra) ? '' : `<meta property="og:image" content="${h(site(req))}/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">`}${extra}`)
     res.status(code).set('Cache-Control', 'no-cache').type('html').send(html)
   })
 
