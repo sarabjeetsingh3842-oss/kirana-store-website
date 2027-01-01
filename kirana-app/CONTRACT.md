@@ -8,7 +8,7 @@ One Postgres, schema `kirana_app`, created by `kirana-app/schema.sql`. Both serv
 
 ## Shops
 - Storefront `SITE/d/<slug>`. Find the shop through `slugs`, so links sent earlier keep working after a rename. Root `/` shows shop `main`.
-- Name `n`, WhatsApp `ph`, address `ad`, GST `gs`. `web` = `{off, about, hours, delivery, pickup, cod, online, fee, freeAbove, minOrder, pins, slots, fssai, lang}`. A missing key means: delivery, pickup and cod yes; online yes when a `pay` row exists; numbers 0; text empty.
+- Name `n`, WhatsApp `ph`, address `ad`, GST `gs`. `web` = `{off, about, hours, delivery, pickup, cod, online, fee, freeAbove, minOrder, pins, slots, fssai, lang, design, color, tag}`. A missing key means: delivery, pickup and cod yes; online yes when a `pay` row exists; numbers 0; text empty.
 - `active` false or `web.off` true: show the page, take no orders.
 
 ## Products
@@ -25,9 +25,17 @@ One Postgres, schema `kirana_app`, created by `kirana-app/schema.sql`. Both serv
 - Offer payment only when status is accepted, packed or out, `pay` is online and `paid` is false.
 
 ## Payment
-- `pay(shop, kind, cfg, sec)`; row `shop=''` is the admin's default for shops without their own row. kind `off` on a shop's row: no online payment.
+- `pay(shop, kind, cfg, sec)`, one row per shop and no default: a shop without a row takes cash only. kind `off`: no online payment.
 - `upi` cfg `{vpa,name}` and `link` cfg `{url}`: the shop confirms by hand. `razorpay` cfg `{key_id}`, sec `{key_secret}`. `cashfree` cfg `{app_id,test}`, sec `{secret}`.
 - `sec` = base64(iv 12 bytes | tag 16 | ciphertext) of the JSON, AES-256-GCM, key = sha256(env `PAY_KEY`). Never send secrets to a browser or a log.
+
+## Design and address
+- `web.design` is one of bazaar, haveli, bagh, neel, kesar, gulab, sona, chandni; `web.color` is hex without #. A gives each new shop the next design in turn. Preview: `SITE/d/<slug>?design=<key>&color=<hex>`. Logo and cover are photos `_logo` and `_cover`.
+- `conf` rows: `domain` `{base}` makes a shop's address `https://<slug>.<base>`, otherwise `SITE/d/<slug>`. `google` `{client_id}` turns on customer sign-in, redirect `SITE/auth/google`. `vapid` `{publicKey, privateKey}`.
+
+## Delivery and customer notices
+- `proofs(ord)` holds the delivery photo, `orders.proof` its version (0 = none).
+- W writes `buyer_push(endpoint, ord, sub, lang)`. A sends `{t, b, u}` on accepted, rejected, packed, out, done and on cancelled by the shop.
 
 ## Env
 `SITE_URL`, `APP_URL`, `PAY_KEY` (Render env group, generated) on both services.

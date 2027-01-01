@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { after, before, test } from 'node:test'
-import { createHash, createDecipheriv, scryptSync } from 'node:crypto'
+import { createHash, createDecipheriv } from 'node:crypto'
 import pg from 'pg'
 const PORT = 4567, B = `http://127.0.0.1:${PORT}`, CODE = 'test-setup-code-123456'; let p, ck = ''
 const call = async (path, b = {}, h = {}) => { const r = await fetch(B + '/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: ck, 'X-Forwarded-For': Math.random() + '', ...h }, body: JSON.stringify(b) }); const c = r.headers.get('set-cookie'); if (c) ck = c.split(';')[0]; return { s: r.status, ...(await r.json()) } }
@@ -45,7 +45,7 @@ test('प्रोफ़ाइल: एडमिन और ऐप एक ही',
 test('गेटवे की चाबी बंद रहे और वापस न आए', async () => {
   const r = await call('pay', { set: { kind: 'razorpay', id: 'rzp_test_abcdefgh12', secret: 'bahut-gupt-chabi' } }, au(a.tok)); assert.equal(r.has, true); assert.ok(!JSON.stringify(r).includes('bahut')); const [p] = await q('select * from kirana_app.pay where shop=$1', [A.id]); assert.ok(!JSON.stringify(p).includes('bahut'))
   const b = Buffer.from(p.sec, 'base64'), d = createDecipheriv('aes-256-gcm', createHash('sha256').update('jaanch').digest(), b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); assert.equal(JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()])).key_secret, 'bahut-gupt-chabi')
-  assert.equal((await call('pay', { set: { kind: 'razorpay', id: 'rzp_test_abcdefgh12' } }, au(a.tok))).has, true); assert.equal((await call('pay', { set: { kind: 'razorpay', id: 'rzp_live_doosri123' } }, au(a.tok))).s, 400); assert.equal((await call('pay', {}, au(z.tok))).kind, ''); assert.equal((await call('admin/pay', { set: { kind: 'upi', vpa: 'admin@bank' } })).kind, 'upi'); assert.equal((await call('pay', {}, au(z.tok))).def, 'upi'); assert.equal((await call('pay', { set: { kind: 'upi', vpa: 'galat' } }, au(z.tok))).s, 400)
+  assert.equal((await call('pay', { set: { kind: 'razorpay', id: 'rzp_test_abcdefgh12' } }, au(a.tok))).has, true); assert.equal((await call('pay', { set: { kind: 'razorpay', id: 'rzp_live_doosri123' } }, au(a.tok))).s, 400); assert.equal((await call('pay', {}, au(z.tok))).kind, ''); assert.equal((await call('admin/pay', { set: { kind: 'upi', vpa: 'admin@bank' } })).s, 404); assert.equal((await call('admin/pay', { id: Z.id, set: { kind: 'upi', vpa: 'zstore@bank' } })).kind, 'upi'); assert.equal((await call('pay', {}, au(z.tok))).cfg.vpa, 'zstore@bank'); assert.equal((await call('pay', {}, au(a.tok))).kind, 'razorpay'); assert.equal((await call('pay', { set: { kind: 'upi', vpa: 'galat' } }, au(z.tok))).s, 400)
 })
 test('ऑर्डर: सिर्फ़ उसी दुकान को, सही क्रम में', async () => {
   const mk = (id, pay, no) => q(`insert into kirana_app.orders(id,shop,no,name,ph,mode,pay,items,sub,ship,total) values($1,$2,$3,'राम','9811111111','delivery',$4,$5,50,20,70)`, [id, A.id, no, pay, JSON.stringify([{ id: 'p1', n: 'p1', u: 'नग', q: 2, r: 10, amt: 20 }, { id: 'p2', n: 'p2', u: 'नग', q: 3, r: 10, amt: 30 }])]); await mk('order-token-1', 'cod', 1); await mk('order-token-2', 'online', 2)
@@ -59,11 +59,19 @@ test('सूचना और फ़ोटो', async () => {
   assert.ok((await call('push', {}, au(a.tok))).key.length > 80); assert.equal((await call('push', { sub: { endpoint: 'https://andar.local/x', keys: { p256dh: 'A'.repeat(87), auth: 'A'.repeat(22) } } }, au(a.tok))).s, 400)
   const png = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d', 'hex'), Buffer.alloc(200)]).toString('base64'); assert.ok((await call('photo', { p: 'p1', data: png }, au(a.tok))).v); assert.equal((await fetch(`${B}/photo/${A.id}/p1`)).headers.get('content-type'), 'image/png'); assert.equal((await call('photo', { p: 'p1', data: Buffer.from('<svg>').toString('base64') }, au(a.tok))).s, 400); assert.equal((await fetch(`${B}/photo/${Z.id}/p1`)).status, 404)
 })
-test('ग्राहक का नया पासवर्ड और पेमेंट की सूचना', async () => {
-  const q = new pg.Client({ connectionString: process.env.DATABASE_URL }); await q.connect()
-  await q.query('create table if not exists public.customers(id serial primary key, shop text, mobile text, pass text); create table if not exists public.sessions(customer_id int)'); await q.query('delete from public.customers'); await q.query('insert into public.customers(shop,mobile) values($1,$3),($2,$3)', [A.id, Z.id, '9800000001'])
-  const r = await call('cpass', { ph: '9800000001' }, au(a.tok)); assert.match(r.pw, /^\d{8}$/); const l = (await q.query('select shop, pass from public.customers order by id')).rows, [salt, h] = l[0].pass.split(':'); assert.equal(scryptSync(r.pw, salt, 32).toString('hex'), h); assert.equal(l[1].pass, null); assert.equal((await call('cpass', { ph: '9800000002' }, au(a.tok))).s, 404)
-  await q.query(`insert into kirana_app.orders(id,shop,no,name,ph,mode,pay,items,sub,total,status,paid,pay_how) values('tell00000001',$1,901,'क','9800000001','pickup','online','[]',5,5,'accepted',true,'razorpay')`, [A.id]); await call('ring', { id: 'tell00000001' }); assert.equal((await q.query(`select told from kirana_app.orders where id='tell00000001'`)).rows[0].told, 'true:'); await q.query(`delete from kirana_app.orders where id='tell00000001'`); await q.end()
+test('हर दुकान का अलग डिज़ाइन, डोमेन और Google', async () => {
+  const wa = await call('web', {}, au(a.tok)), wz = await call('web', {}, au(z.tok)); assert.ok(wa.design && wz.design); assert.notEqual(wa.design, wz.design); assert.match(wa.color, /^[0-9a-f]{6}$/)
+  const n = await call('web', { set: { ...wa, design: 'sona', color: '#112233', tag: 'सस्ता और ताज़ा' } }, au(a.tok)); assert.equal(n.design, 'sona'); assert.equal(n.color, '112233'); assert.equal(n.tag, 'सस्ता और ताज़ा')
+  const { design, color, tag, ...old } = n, o = await call('web', { set: { ...old, design: 'nahi' } }, au(a.tok)); assert.equal(o.design, 'sona'); assert.equal(o.tag, 'सस्ता और ताज़ा'); assert.equal((await call('web', {}, au(z.tok))).design, wz.design)
+  assert.equal((await call('admin/site', { base: 'galat' })).s, 400); assert.equal((await call('admin/site', { google: 'x' })).s, 400); const g = '123-abc.apps.googleusercontent.com', x = await call('admin/site', { base: 'https://www.MeriDukan.in/', google: g }); assert.equal(x.base, 'meridukan.in'); assert.equal(x.google, g)
+  assert.equal((await call('web', {}, au(a.tok))).url, `https://${n.slug}.meridukan.in`); assert.ok((await call('admin/list')).shops.every(s => s.url.endsWith('.meridukan.in'))); await call('admin/site', { base: '' }); assert.equal((await call('web', {}, au(a.tok))).url, `https://site.test/d/${n.slug}`)
+})
+test('पहुँचाने की फ़ोटो और पेमेंट की सूचना', async () => {
+  const q = new pg.Client({ connectionString: process.env.DATABASE_URL }); await q.connect(); after(() => q.end()); const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').toString('base64'), id = 'tell00000001'
+  await q.query(`insert into kirana_app.orders(id,shop,no,name,ph,mode,pay,items,sub,total,status,paid,pay_how) values($2,$1,901,'क','9800000001','delivery','online','[]',5,5,'accepted',true,'razorpay')`, [A.id, id]); await call('ring', { id }); assert.equal((await q.query('select told from kirana_app.orders where id=$1', [id])).rows[0].told, 'true:')
+  assert.equal((await call('proof', { id, data: png }, au(z.tok))).s, 404); assert.equal((await call('proof', { id, data: 'aGVsbG8=' }, au(a.tok))).s, 400); assert.equal((await fetch(B + '/proof/' + id)).status, 404)
+  await q.query(`insert into kirana_app.buyer_push(endpoint,ord,sub) values('http://127.0.0.1:1/x',$1,'{"endpoint":"http://127.0.0.1:1/x"}')`, [id])
+  const r = await call('proof', { id, data: png }, au(a.tok)); assert.ok(r.order.proof > 0); const d = await call('order', { id, to: 'done' }, au(a.tok)); assert.equal(d.order.status, 'done'); assert.equal(d.order.proof, r.order.proof); const f = await fetch(B + '/proof/' + id); assert.equal(f.headers.get('content-type'), 'image/png'); assert.equal((await f.arrayBuffer()).byteLength, 16)
 })
 test('बंद, चालू और नया लिंक', async () => {
   await call('admin/active', { id: A.id, on: false }); assert.equal((await call('sync', { cur: 0 }, au(a.tok))).active, false); assert.equal((await call('join', { link: A.link, pin: 'dukaan48' })).s, 403); await call('admin/active', { id: A.id, on: true })
