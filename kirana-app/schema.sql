@@ -79,3 +79,7 @@ create table if not exists kirana_app.gone(tok text primary key, at timestamptz 
 alter table kirana_app.shops add column if not exists lic timestamptz, add column if not exists lic_f int not null default 0, add column if not exists lic_u timestamptz;
 create table if not exists kirana_app.lics(id bigserial primary key, shop text not null references kirana_app.shops(id) on delete cascade, m int not null, how text not null, code text, till timestamptz, at timestamptz not null default now(), used timestamptz);
 create unique index if not exists lics_open on kirana_app.lics(shop) where how = 'otp' and used is null;
+
+-- पहुँचाने की फ़ोटो की जाँच। pchk: null = जाँच बाकी, ok = सही, ask = मालिक देखे, none = बिना फ़ोटो पूरा हुआ। ask में proof 0 रहता है, ग्राहक को फ़ोटो नहीं दिखती।
+alter table kirana_app.orders add column if not exists pchk text, add column if not exists pwhy text not null default '', add column if not exists ptry int not null default 0, add column if not exists pv bigint not null default 0;
+alter table kirana_app.proofs add column if not exists h text, add column if not exists v bigint not null default 0;

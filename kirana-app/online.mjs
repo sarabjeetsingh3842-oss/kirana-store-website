@@ -1,4 +1,5 @@
 // दुकान की वेबसाइट का हिस्सा: प्रोफ़ाइल, छोटा नाम, पेमेंट की सेटिंग, ऑर्डर, सूचना और WhatsApp। पूरा समझौता CONTRACT.md में है।
+import { look, near, read, GOOD, SAME } from './vis.mjs'
 import { permsOf } from './roles.mjs'
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -134,7 +135,7 @@ export function online({ Q, tx, Err, txt, device, limit }) {
   }
   let on = false; const startRing = () => { if (on) return; on = true; keys().catch(e => console.error('vapid', e.message)); const go = () => { ring().catch(e => console.error('ring', e.message)); due.sweep().catch(e => console.error('sweep', e.message)) }; go(); setInterval(go, 60000).unref() }
 
-  const out = o => ({ id: o.id, no: o.no, rev: +o.rev, at: +o.at, name: o.name, ph: o.ph, ad: o.ad, pin: o.pin, mode: o.mode, slot: o.slot, pay: o.pay, items: o.items, sub: +o.sub, ship: +o.ship, total: +o.total, note: o.note, lang: o.lang, status: o.status, why: o.why, paid: o.paid, how: o.pay_how, pat: o.paid_at ? +o.paid_at : 0, ref: o.pay_ref, dev: o.dev, proof: +o.proof, url: LINK ? `${LINK}/o/${o.id}` : '' })
+  const out = o => ({ id: o.id, no: o.no, rev: +o.rev, at: +o.at, name: o.name, ph: o.ph, ad: o.ad, pin: o.pin, mode: o.mode, slot: o.slot, pay: o.pay, items: o.items, sub: +o.sub, ship: +o.ship, total: +o.total, note: o.note, lang: o.lang, status: o.status, why: o.why, paid: o.paid, how: o.pay_how, pat: o.paid_at ? +o.paid_at : 0, ref: o.pay_ref, dev: o.dev, proof: +o.proof, pv: +(o.pv ?? 0), pchk: o.pchk ?? '', pwhy: o.pwhy ?? '', url: LINK ? `${LINK}/o/${o.id}` : '' })
   const NEXT = { new: ['accepted', 'rejected'], accepted: ['packed', 'out', 'done', 'cancelled'], packed: ['out', 'done', 'cancelled'], out: ['done', 'cancelled'] }
   const pic = b => { const x = Buffer.from(String(b.data ?? ''), 'base64'), h = x.subarray(0, 12).toString('latin1'), type = h.startsWith('\xff\xd8') ? 'image/jpeg' : h.startsWith('RIFF') && h.endsWith('WEBP') ? 'image/webp' : h.startsWith('\x89PNG') ? 'image/png' : ''; need(type && x.length < 4e5, 'फ़ोटो सही नहीं है'); return { x, type } }
   /** कर्मचारी के फ़ोन पर वही चले जो उसके रोल में है। d.p न हो तो मालिक का डिवाइस है। */
@@ -160,7 +161,7 @@ export function online({ Q, tx, Err, txt, device, limit }) {
           items = items.map(i => { const n = Object.hasOwn(b.q, i.id) ? Number(b.q[i.id]) : i.q; need(Number.isFinite(n) && n >= 0 && n <= i.q, 'मात्रा सिर्फ़ घटा सकते हैं'); return { ...i, q: Math.round(n * 1000) / 1000, amt: r2(n * i.r) } }).filter(i => i.q > 0); need(items.length, 'कुछ भी नहीं दे सकते तो "मना करें" दबाएँ'); sub = r2(items.reduce((a, i) => a + i.amt, 0)); total = r2(sub + Number(o.ship))
         }
         if (to === 'done') need(o.pay === 'cod' || o.paid || b.cash === true, 'पहले "पैसा मिल गया" दबाएँ, या ग्राहक के पेमेंट का इंतज़ार करें')
-        const cash = to === 'done' && !o.paid
+        const cash = to === 'done' && !o.paid, np = to === 'done' && o.mode === 'delivery' && !+o.proof && o.pchk !== 'ask'; need(!np || b.np === true, 'पहले पहुँचाए हुए सामान की फ़ोटो लें'); if (np) await q("update kirana_app.orders set pchk='none' where id=$1", [o.id])
         return (await q('update kirana_app.orders set status=$2, why=$3, items=$4, sub=$5, total=$6, dev=case when $2=$7 then $8::int else dev end, paid=paid or $9, paid_at=case when $9 then now() else paid_at end, pay_how=case when $9 then $10 else pay_how end where id=$1 returning *', [o.id, to, txt(b.why, 200), JSON.stringify(items), sub, total, 'done', d.no, cash, 'नकद']))[0]
       })
       if (!['paid', 'unpaid'].includes(to)) tellBuyer(o).catch(e => console.error('buyer push', e.message))
@@ -181,16 +182,32 @@ export function online({ Q, tx, Err, txt, device, limit }) {
     },
     /** सामान पहुँचाने की फ़ोटो। पहुँचने के बाद भी लगा या बदल सकते हैं। */
     async proof(b, req) {
-      const d = await may(req, 'ord'), { x, type } = pic(b); return tx(async q => {
-        const [o] = await q('select id, status from kirana_app.orders where id=$1 and shop=$2 for update', [String(b.id), d.shop]); need(o, 'यह ऑर्डर नहीं मिला', 404); need(['accepted', 'packed', 'out', 'done'].includes(o.status), 'इस ऑर्डर में फ़ोटो नहीं लग सकती', 409)
-        await q('insert into kirana_app.proofs(ord,type,data) values($1,$2,$3) on conflict(ord) do update set type=$2, data=$3, at=now()', [o.id, type, x]); return { order: out((await q('update kirana_app.orders set proof=$2 where id=$1 returning *', [o.id, Date.now()]))[0]) }
+      const d = await may(req, 'ord'), { x, type } = pic(b), id = String(b.id), get = (q, l = '') => q('select * from kirana_app.orders where id=$1 and shop=$2' + l, [id, d.shop]).then(([o]) => { need(o, 'यह ऑर्डर नहीं मिला', 404); need(['accepted', 'packed', 'out', 'done'].includes(o.status), 'इस ऑर्डर में फ़ोटो नहीं लग सकती', 409); return o })
+      const o0 = await get(Q), names = o0.items.filter(i => i.q > 0).map(i => i.n), r = await look(x, names); let bad = '', like = ''
+      if (r) {
+        const old = await Q("select p.ord, p.h from kirana_app.proofs p join kirana_app.orders o on o.id=p.ord where o.shop=$1 and p.ord<>$2 and p.h is not null order by p.at desc limit 300", [d.shop, id])
+        if (old.some(p => near(p.h, r.h) <= 2)) bad = 'dup'; else if (r.good < GOOD) { bad = 'thing'; like = r.like } else if (r.bag > .5) bad = 'bag'
+        else if (r.same !== null && r.same < SAME) { const codes = (Array.isArray(b.codes) ? b.codes : []).slice(0, 20).map(String); if (!read(b.txt, names) && !(codes.length && (await Q("select 1 from kirana_app.recs where shop=$1 and s='P' and id=any($2) and d->>'code'=any($3) limit 1", [d.shop, o0.items.map(i => i.id), codes]))[0])) bad = 'item' }
+      }
+      return tx(async q => {
+        const o = await get(q, ' for update'), n = o.ptry + (bad && !b.again ? 1 : 0), can = n >= 2 && bad !== 'dup', force = b.force === true && can
+        if (bad && !force) return { order: out((await q('update kirana_app.orders set ptry=$2 where id=$1 returning *', [id, n]))[0]), bad, like, can }
+        const v = Date.now(), ok = !bad && !!r; await q('insert into kirana_app.proofs(ord,type,data,h,v) values($1,$2,$3,$4,$5) on conflict(ord) do update set type=$2, data=$3, h=$4, v=$5, at=now()', [id, type, x, r?.h ?? null, v])
+        return { order: out((await q('update kirana_app.orders set proof=$2, pchk=$3, pwhy=$4, ptry=$5, pv=$6 where id=$1 returning *', [id, ok ? v : 0, ok ? 'ok' : 'ask', bad ? bad + '|' + like : '', n, v]))[0]) }
       })
     },
+    /** मालिक ने फ़ोटो देखी: सही है तो ग्राहक को दिखे, गलत है तो हट जाए */
+    async proofok(b, req) {
+      const d = await may(req, 'ordok'); return tx(async q => { const [o] = await q("select * from kirana_app.orders where id=$1 and shop=$2 and pchk='ask' for update", [String(b.id), d.shop]); need(o, 'इस फ़ोटो का फ़ैसला हो चुका है', 409)
+        const [p] = b.ok === true ? await q('update kirana_app.proofs set v=$2 where ord=$1 returning v', [o.id, Date.now()]) : (await q('delete from kirana_app.proofs where ord=$1', [o.id]), []); return { order: out((await q("update kirana_app.orders set proof=$2, pchk=$3, pwhy='' where id=$1 returning *", [o.id, p ? +p.v : 0, p ? 'ok' : 'none']))[0]) } })
+    },
+    /** ऐप में सामान की फ़ोटो: वेबसाइट का पता और दुकान की अपनी फ़ोटो */
+    async pics(b, req) { const d = await device(req); return { site: SITE, own: Object.fromEntries((await Q("select p, v from kirana_app.photos where shop=$1 and p not like '\\_%'", [d.shop])).map(x => [x.p, +x.v])) } },
     async photo(b, req) {
       const p = String(b.p ?? '').slice(0, 64), d = await may(req, 'web', ...(p.startsWith('_') ? [] : ['add'])); if (b.del) { await Q('delete from kirana_app.photos where shop=$1 and p=$2', [d.shop, p]); return {} }
       const { x, type } = pic(b)
       const [n] = await Q('select count(*)::int c from kirana_app.photos where shop=$1 and p<>$2', [d.shop, p]); need(n.c < 1000, 'एक दुकान में 1000 से ज़्यादा फ़ोटो नहीं रख सकते')
-      const v = Date.now(); await Q('insert into kirana_app.photos(shop,p,type,data,v) values($1,$2,$3,$4,$5) on conflict(shop,p) do update set type=$3,data=$4,v=$5', [d.shop, p, type, x, v]); return { v }
+      const v = Date.now(); await Q('insert into kirana_app.photos(shop,p,type,data,v) values($1,$2,$3,$4,$5) on conflict(shop,p) do update set type=$3,data=$4,v=$5', [d.shop, p, type, x, v]); const r = p.startsWith('_') ? null : await look(x); return { v, ...(r && r.good < .5 ? { odd: r.like || '?' } : {}) }
     },
     async ring(b, req) { limit(req, 'ring', 120); const id = String(b.id ?? ''); if (id.length > 8 && id.length < 80) { await ring(id); await payNote(id) } return {} },
   }
@@ -216,6 +233,9 @@ export function online({ Q, tx, Err, txt, device, limit }) {
     },
   }
   const photo = async (shop, p) => (await Q('select type, data, v from kirana_app.photos where shop=$1 and p=$2', [shop, p]))[0]
-  const proof = async id => (await Q('select type, data from kirana_app.proofs where ord=$1', [id]))[0]
-  return { due, waReal, SHOP, ADMIN, giveSlug, fixSlugs, fixDesign, startRing, photo, proof, base, siteOf }
+  /** जाँच बाकी हो तो फ़ोटो सिर्फ़ दुकान के ऐप को मिले: v उसी को पता है */
+  const proof = async (id, v) => (await Q('select p.type, p.data from kirana_app.proofs p join kirana_app.orders o on o.id=p.ord where p.ord=$1 and (o.proof>0 or p.v=$2)', [id, /^\d{13}$/.test(v) ? v : -1]))[0]
+  /** पुरानी फ़ोटो की भी एक बार जाँच: साफ़ गलत हो तो ग्राहक से हटे और मालिक को दिखे */
+  async function recheck() { for (;;) { const [o] = await Q('select o.id, o.items, p.data, p.v from kirana_app.orders o join kirana_app.proofs p on p.ord=o.id where o.proof>0 and o.pchk is null order by o.at desc limit 1'); if (!o) return; const r = await look(o.data); if (!r) return; const bad = r.good < .5, v = Date.now(); await tx(async q => { await q('update kirana_app.proofs set h=$2, v=$3 where ord=$1', [o.id, r.h, v]); await q('update kirana_app.orders set pchk=$2, pwhy=$3, proof=case when $4 then 0 else proof end, pv=$5 where id=$1 and pchk is null', [o.id, bad ? 'ask' : 'ok', bad ? 'thing|' + r.like : '', bad, v]) }) } }
+  return { due, waReal, SHOP, ADMIN, giveSlug, fixSlugs, fixDesign, startRing, recheck, photo, proof, base, siteOf }
 }

@@ -1,1 +1,1 @@
-{"name":"kirana-app-server","version":"2.6.0","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"start":"node server.mjs"},"dependencies":{"pg":"^8.23.1","qrcode":"^1.5.4","web-push":"^3.6.7"}}
+{"name":"kirana-app-server","version":"2.6.0","private":true,"type":"module","engines":{"node":">=22"},"scripts":{"start":"node server.mjs"},"dependencies":{"onnxruntime-node":"1.31.1","pg":"^8.23.1","qrcode":"^1.5.4","sharp":"^0.35.0","web-push":"^3.6.7"}}

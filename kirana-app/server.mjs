@@ -106,7 +106,7 @@ async function roleOf(d, q = Q) {
 /** Android ऐप और यह साइट एक ही के हैं, इसका सबूत। अंगूठे का निशान ऐप की सार्वजनिक चाबी का है। */
 const LINKS = JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'in.kirana.online', sha256_cert_fingerprints: ['3B:B2:A6:11:6D:DB:78:90:A8:8D:CA:07:D7:B4:E8:A5:09:94:4E:88:27:C2:89:2F:54:63:44:0C:56:B3:CA:B5'] } }])
 const info = s => ({ id: s.id, n: s.n, ph: s.ph, ad: s.ad, gs: s.gs, lang: s.web?.lang ?? '' })
-const { SHOP: ON, ADMIN: ONA, giveSlug, fixSlugs, fixDesign, startRing, photo, proof, base, siteOf, due, waReal } = online({ Q, tx, Err, txt, limit, device: req => device(req).then(async d => { const [s] = await Q('select id, active, lic from kirana_app.shops where id=$1', [d.shop]); if (!s.active) throw new Err(403, 'यह दुकान अभी बंद है। एडमिन से बात करें।'); await L.gate(s); return d }) })
+const { SHOP: ON, ADMIN: ONA, giveSlug, fixSlugs, fixDesign, startRing, recheck, photo, proof, base, siteOf, due, waReal } = online({ Q, tx, Err, txt, limit, device: req => device(req).then(async d => { const [s] = await Q('select id, active, lic from kirana_app.shops where id=$1', [d.shop]); if (!s.active) throw new Err(403, 'यह दुकान अभी बंद है। एडमिन से बात करें।'); await L.gate(s); return d }) })
 Object.assign(ADMIN_IN, ONA)
 const L = licence({ Q, tx, Err, limit, me: meOf, wait, locked, byLink, byStaff, one }); Object.assign(ADMIN_IN, L.admin)
 const bearer = req => /^Bearer ([\w-]{43})$/.exec(req.headers.authorization ?? '')?.[1]
@@ -218,7 +218,7 @@ async function handle(req, res) {
   }
   if (req.method !== 'GET' && req.method !== 'HEAD') throw new Err(405, 'गलत अनुरोध')
   const f = /^\/photo\/([\w-]{1,64})\/([\w-]{1,64})$/.exec(p); if (f) { const x = ready ? await photo(f[1], f[2]) : null; if (!x) { res.writeHead(404).end(); return } res.setHeader('Content-Type', x.type); res.setHeader('Cache-Control', 'public, max-age=300'); res.writeHead(200).end(x.data); return }
-  const pf = /^\/proof\/([\w-]{9,80})$/.exec(p); if (pf) { const x = ready ? await proof(pf[1]) : null; if (!x) { res.writeHead(404).end(); return } res.setHeader('Content-Type', x.type); res.setHeader('Cache-Control', 'private, max-age=86400'); res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); res.writeHead(200).end(x.data); return }
+  const pf = /^\/proof\/([\w-]{9,80})$/.exec(p); if (pf) { const x = ready ? await proof(pf[1], u.search.slice(1)) : null; if (!x) { res.writeHead(404).end(); return } res.setHeader('Content-Type', x.type); res.setHeader('Cache-Control', 'private, max-age=86400'); res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin'); res.writeHead(200).end(x.data); return }
   const ud = /^\/u\/([\w.-]{1,40})$/.exec(p); if (ud) { res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"); if (await give(req, res, DUE, /^(due\.(js|css)|sw\.js)$/.test(ud[1]) ? ud[1] : 'index.html')) return }
   const m = /^\/s\/([\w-]{24})(\/app\.webmanifest)?$/.exec(p)
   if (m?.[2]) { const [s] = ready ? await Q('select n from kirana_app.shops where link=$1 or id=(select shop from kirana_app.staff_links where tok=$1)', [m[1]]) : []; res.setHeader('Content-Type', MIME['.webmanifest']); res.writeHead(200).end(manifest('/s/' + m[1], s?.n ?? 'किराना ऐप')); return }
@@ -235,5 +235,5 @@ const server = http.createServer((req, res) => handle(req, res).catch(e => {
   if (res.headersSent) return res.destroy(); res.setHeader('Content-Type', MIME['.json']); res.writeHead(c).end(JSON.stringify({ err: c === 500 ? 'सर्वर में दिक्कत है। थोड़ी देर में फिर कोशिश करें।' : e.message, ...e.x }))
 }))
 server.requestTimeout = 60000; server.listen(PORT, () => console.log('चालू', PORT))
-for (let i = 0; !ready; i++) try { await tx(q => q(SCHEMA)); await fixSlugs(); await fixDesign(); ready = true; startRing(); console.log('डेटाबेस तैयार') } catch (e) { console.error('डेटाबेस:', e.message); await new Promise(r => setTimeout(r, Math.min(30000, 1000 * 2 ** i))) }
+for (let i = 0; !ready; i++) try { await tx(q => q(SCHEMA)); await fixSlugs(); await fixDesign(); ready = true; startRing(); setTimeout(() => recheck().catch(e => console.error('पुरानी फ़ोटो', e.message)), 3e4).unref(); console.log('डेटाबेस तैयार') } catch (e) { console.error('डेटाबेस:', e.message); await new Promise(r => setTimeout(r, Math.min(30000, 1000 * 2 ** i))) }
 process.on('SIGTERM', () => server.close(() => pool.end().then(() => process.exit(0))))
