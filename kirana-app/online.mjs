@@ -6,6 +6,7 @@ import webpush from 'web-push'
 
 export const SITE = (process.env.SITE_URL ?? '').replace(/\/$/, '')
 /** लोगों को भेजे जाने वाले लिंक: ये पते सोए सर्वर को जगाकर फिर असली पेज खोलते हैं */
+import { dues } from './due.mjs'
 export const LINK = (process.env.LINK_SITE || SITE).replace(/\/$/, ''), LINK_APP = (process.env.LINK_APP ?? '').replace(/\/$/, '')
 const KEY = process.env.PAY_KEY ? createHash('sha256').update(process.env.PAY_KEY).digest() : null
 export const seal = o => { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', KEY, iv), b = Buffer.concat([c.update(JSON.stringify(o)), c.final()]); return Buffer.concat([iv, c.getAuthTag(), b]).toString('base64') }
@@ -77,9 +78,9 @@ export function online({ Q, tx, Err, txt, device, limit }) {
   let vapid = null
   async function keys() { if (vapid) return vapid; const k = webpush.generateVAPIDKeys(); await Q(`insert into kirana_app.conf(k,v) values('vapid',$1) on conflict do nothing`, [k]); return vapid = (await Q(`select v from kirana_app.conf where k='vapid'`))[0].v }
   const HOSTS = /(^|\.)(googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/
-  async function push(shop, m) {
+  async function push(shop, m, perm = 'ordok') {
     const k = await keys(), all = await Q(`select p.endpoint, p.sub, d.staff, l.tok link, t.d->>'r' r, t.d is not null ok, m.d shop from kirana_app.push p join kirana_app.devices d on d.tok = p.tok and not d.off left join kirana_app.staff_links l on l.shop = p.shop and l.staff = d.staff left join kirana_app.recs t on t.shop = p.shop and t.s = 'T' and t.id = d.staff left join kirana_app.recs m on m.shop = p.shop and m.s = 'M' and m.id = 'shop' where p.shop=$1`, [shop])
-    const l = all.filter(x => !x.staff || x.ok && x.link && permsOf(x.shop, x.r).has('ordok'))
+    const l = all.filter(x => !x.staff || x.ok && x.link && permsOf(x.shop, x.r).has(perm))
     await Promise.all(l.map(x => webpush.sendNotification(x.sub, JSON.stringify(x.staff ? { ...m, url: m.url.replace(/^\/s\/[\w-]+/, '/s/' + x.link) } : m), { TTL: 3600, urgency: 'high', timeout: 15000, vapidDetails: { subject: SITE || 'https://localhost', publicKey: k.publicKey, privateKey: k.privateKey } }).catch(async e => { if (e.statusCode === 404 || e.statusCode === 410) await Q('delete from kirana_app.push where endpoint=$1', [x.endpoint]); else console.error('push', e.statusCode ?? e.message) })))
   }
 
@@ -125,14 +126,16 @@ export function online({ Q, tx, Err, txt, device, limit }) {
       await webpush.sendNotification(x.sub, JSON.stringify({ t: `${s.n}: ${f(await word(x.lang, m[0]))}`, b: o.why && o.status === 'rejected' ? o.why : f(await word(x.lang, b)), u: `${LINK}/o/${o.id}` }), { TTL: 86400, urgency: 'high', timeout: 15000, vapidDetails: { subject: SITE || 'https://localhost', publicKey: k.publicKey, privateKey: k.privateKey } }).catch(async e => { if (e.statusCode === 404 || e.statusCode === 410) await Q('delete from kirana_app.buyer_push where endpoint=$1', [x.endpoint]); else console.error('buyer push', e.statusCode ?? e.message) })
     }))
   }
-  let on = false; const startRing = () => { if (on) return; on = true; keys().catch(e => console.error('vapid', e.message)); const go = () => ring().catch(e => console.error('ring', e.message)); go(); setInterval(go, 60000).unref() }
+  let on = false; const startRing = () => { if (on) return; on = true; keys().catch(e => console.error('vapid', e.message)); const go = () => { ring().catch(e => console.error('ring', e.message)); due.sweep().catch(e => console.error('sweep', e.message)) }; go(); setInterval(go, 60000).unref() }
 
-  const out = o => ({ id: o.id, no: o.no, rev: +o.rev, at: +o.at, name: o.name, ph: o.ph, ad: o.ad, pin: o.pin, mode: o.mode, slot: o.slot, pay: o.pay, items: o.items, sub: +o.sub, ship: +o.ship, total: +o.total, note: o.note, lang: o.lang, status: o.status, why: o.why, paid: o.paid, how: o.pay_how, ref: o.pay_ref, dev: o.dev, proof: +o.proof, url: LINK ? `${LINK}/o/${o.id}` : '' })
+  const out = o => ({ id: o.id, no: o.no, rev: +o.rev, at: +o.at, name: o.name, ph: o.ph, ad: o.ad, pin: o.pin, mode: o.mode, slot: o.slot, pay: o.pay, items: o.items, sub: +o.sub, ship: +o.ship, total: +o.total, note: o.note, lang: o.lang, status: o.status, why: o.why, paid: o.paid, how: o.pay_how, pat: o.paid_at ? +o.paid_at : 0, ref: o.pay_ref, dev: o.dev, proof: +o.proof, url: LINK ? `${LINK}/o/${o.id}` : '' })
   const NEXT = { new: ['accepted', 'rejected'], accepted: ['packed', 'out', 'done', 'cancelled'], packed: ['out', 'done', 'cancelled'], out: ['done', 'cancelled'] }
   const pic = b => { const x = Buffer.from(String(b.data ?? ''), 'base64'), h = x.subarray(0, 12).toString('latin1'), type = h.startsWith('\xff\xd8') ? 'image/jpeg' : h.startsWith('RIFF') && h.endsWith('WEBP') ? 'image/webp' : h.startsWith('\x89PNG') ? 'image/png' : ''; need(type && x.length < 4e5, 'फ़ोटो सही नहीं है'); return { x, type } }
   /** कर्मचारी के फ़ोन पर वही चले जो उसके रोल में है। d.p न हो तो मालिक का डिवाइस है। */
   const may = async (req, ...k) => { const d = await device(req); need(!d.p || k.some(x => d.p.has(x)), 'यह काम आपके रोल में नहीं है', 403); return d }
+  const due = dues({ Q, tx, Err, txt, limit, may, push, money, unseal, LINK_APP })
   const SHOP = {
+    ...due.SHOP,
     async web(b, req) { const d = await may(req, 'web'); return b.set ? saveWeb(d.shop, b.set) : webGet(d.shop) },
     async pay(b, req) { const d = await may(req); return b.set ? setPay(d.shop, b.set) : getPay(d.shop) },
     /** rev के बाद बदले ऑर्डर। पहली बार: सारे खुले और पिछले 30 दिन के। */
@@ -145,7 +148,7 @@ export function online({ Q, tx, Err, txt, device, limit }) {
       const to = String(b.to ?? ''), d = await may(req, ['packed', 'out', 'done'].includes(to) ? 'ord' : 'ordok')
       const o = await tx(async q => {
         const [o] = await q('select * from kirana_app.orders where id=$1 and shop=$2 for update', [String(b.id), d.shop]); need(o, 'यह ऑर्डर नहीं मिला', 404)
-        if (to === 'paid' || to === 'unpaid') { need(!['new', 'rejected', 'cancelled', 'done'].includes(o.status), 'इस ऑर्डर में यह नहीं बदल सकता'); need(to === 'paid' || !['razorpay', 'cashfree'].includes(o.pay_how), 'यह पैसा गेटवे से आया है, इसे नहीं हटा सकते'); return (await q('update kirana_app.orders set paid=$2, paid_at=case when $2 then now() end, pay_how=case when $2 then $3 else $4 end where id=$1 returning *', [o.id, to === 'paid', 'दुकान', '']))[0] }
+        if (to === 'paid' || to === 'unpaid') { need(!['new', 'rejected', 'cancelled', 'done'].includes(o.status), 'इस ऑर्डर में यह नहीं बदल सकता'); need(to === 'paid' || !['razorpay', 'cashfree'].includes(o.pay_how), 'यह पैसा गेटवे से आया है, इसे नहीं हटा सकते'); return (await q(`update kirana_app.orders set paid=$2, paid_at=case when $2 then now() end, pay_how=case when $2 then $3 else $4 end, told=case when $2 then 'true:' || pay_ref else told end where id=$1 returning *`, [o.id, to === 'paid', o.pay_how || ((await q('select kind from kirana_app.pay where shop=$1', [d.shop]))[0]?.kind === 'upi' ? 'upi' : 'दुकान'), '']))[0] }
         need(NEXT[o.status]?.includes(to), o.status === 'cancelled' ? 'ग्राहक ने यह ऑर्डर रद्द कर दिया है' : 'यह ऑर्डर पहले ही बदल चुका है', 409); let { items, sub, total } = o
         if (to === 'accepted' && b.q && typeof b.q === 'object') {
           items = items.map(i => { const n = Object.hasOwn(b.q, i.id) ? Number(b.q[i.id]) : i.q; need(Number.isFinite(n) && n >= 0 && n <= i.q, 'मात्रा सिर्फ़ घटा सकते हैं'); return { ...i, q: Math.round(n * 1000) / 1000, amt: r2(n * i.r) } }).filter(i => i.q > 0); need(items.length, 'कुछ भी नहीं दे सकते तो "मना करें" दबाएँ'); sub = r2(items.reduce((a, i) => a + i.amt, 0)); total = r2(sub + Number(o.ship))
@@ -208,5 +211,5 @@ export function online({ Q, tx, Err, txt, device, limit }) {
   }
   const photo = async (shop, p) => (await Q('select type, data, v from kirana_app.photos where shop=$1 and p=$2', [shop, p]))[0]
   const proof = async id => (await Q('select type, data from kirana_app.proofs where ord=$1', [id]))[0]
-  return { SHOP, ADMIN, giveSlug, fixSlugs, fixDesign, startRing, photo, proof, base, siteOf }
+  return { due, SHOP, ADMIN, giveSlug, fixSlugs, fixDesign, startRing, photo, proof, base, siteOf }
 }

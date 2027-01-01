@@ -62,3 +62,8 @@ create index if not exists buyer_push_ord on kirana_app.buyer_push(ord);
 -- कर्मचारी का अपना लिंक, और कौन-सा डिवाइस किस कर्मचारी का है (खाली मतलब मालिक)
 create table if not exists kirana_app.staff_links(tok text primary key, shop text not null references kirana_app.shops(id), staff text not null, fails int not null default 0, until timestamptz, unique (shop, staff));
 alter table kirana_app.devices add column if not exists staff text;
+
+-- उधार का पेमेंट पेज: ग्राहक के रिकॉर्ड में lk उसका गुप्त लिंक है। गेटवे पर बने पेमेंट लिंक यहाँ, ताकि पैसा आया या नहीं, पूछा जा सके।
+create index if not exists recs_due on kirana_app.recs((d->>'lk')) where s = 'C';
+create table if not exists kirana_app.due_pay(link text primary key, shop text not null references kirana_app.shops(id), c text not null, kind text not null, url text not null, amt numeric(12,2) not null, over boolean not null default false, at timestamptz not null default now());
+create index if not exists due_pay_open on kirana_app.due_pay(shop, c) where not over;
