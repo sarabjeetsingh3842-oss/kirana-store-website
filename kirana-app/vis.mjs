@@ -3,11 +3,13 @@
 import { readFileSync, existsSync } from 'node:fs'
 const D = new URL('./vis/', import.meta.url), ON = existsSync(new URL('clip.onnx', D)) && process.env.VIS !== 'off', norm = n => String(n).replace(/\s+/g, ' ').trim().toLowerCase()
 export const GOOD = .65, SAME = .6, KSAME = .5
-let M = null, W = null, idle = null, line = Promise.resolve()
+let M = null, W = null, F = null, idle = null, line = Promise.resolve()
 function words() {
   if (W) return W; const j = JSON.parse(readFileSync(new URL('vis.json', D), 'utf8')), b = readFileSync(new URL('vis.bin', D)), v = new Int8Array(b.buffer, b.byteOffset, b.length)
   return W = { ...j, v, n0: j.good + j.neg.length, ix: new Map(j.names.map((n, i) => [n, i])), rx: j.rx.map(([k, r]) => [k, new RegExp(r, 'i')]) }
 }
+/** असली पैकेट की फ़ोटो के तैयार वेक्टर (वेबसाइट की pics/p): नाम → फ़ोटो */
+function refs() { if (F) return F; const j = JSON.parse(readFileSync(new URL('ref.json', D), 'utf8')), b = readFileSync(new URL('ref.bin', D)); return F = { ...j, v: new Int8Array(b.buffer, b.byteOffset, b.length), ix: new Map(Object.entries(j.names)) } }
 const drop = () => { clearTimeout(idle); idle = setTimeout(() => { line = line.then(async () => { const m = M; M = null; await m?.s.release() }).catch(() => {}) }, 6e5); idle.unref() }
 async function model() { if (M) return M; const [{ default: ort }, { default: sharp }] = await Promise.all([import('onnxruntime-node'), import('sharp')]); sharp.cache(false); sharp.concurrency(1); return M = { ort, sharp, s: await ort.InferenceSession.create(new URL('clip.onnx', D).pathname, { intraOpNumThreads: 1, interOpNumThreads: 1, enableCpuMemArena: false }) } }
 const MEAN = [.48145466, .4578275, .40821073], STD = [.26862954, .26130258, .27577711]
@@ -27,7 +29,9 @@ export function look(buf, items = []) {
     let mx = -1e9; for (let i = 0; i < w.n0; i++) mx = Math.max(mx, s[i]); const p = Array.from({ length: w.n0 }, (_, i) => Math.exp(s[i] - mx)), sum = (a, b) => p.slice(a, b).reduce((x, y) => x + y, 0), all = sum(0, w.n0), good = sum(0, w.good) / all
     let bi = w.good; for (let i = w.good; i < w.n0; i++) if (p[i] > p[bi]) bi = i
     const bank = Array.from({ length: N - w.n0 }, (_, i) => s[w.n0 + i] - w.mu[w.n0 + i]).sort((a, b) => a - b), pct = v => { let a = 0, b = bank.length; while (a < b) { const m = a + b >> 1; if (bank[m] < v) a = m + 1; else b = m } return a / bank.length }
-    let same = null; for (const n of items) { const i = w.ix.get(norm(n)), k = kind(n), a = i === undefined ? null : pct(s[w.n0 + i] - w.mu[w.n0 + i]), b = k ? pct(Math.max(...w.kinds.map((x, j) => x === k ? s[j] - w.mu[j] : -99))) : null; if (a === null && b === null) { same = null; break } const v = a === null ? b + SAME - KSAME : b === null ? a : (a + b) / 2; same = Math.max(same ?? 0, v) }
+    const f = refs(), rs = f.mu.map((m, i) => { let t = 0; for (let k = 0, p = i * 512; k < 512; k++) t += f.v[p + k] * e[k]; return t * f.q[i] - m }), rank = [...rs].sort((a, b) => a - b)
+    // उसी पैकेट की फ़ोटो हो तो उससे मिलाओ (80% बाकी पैकेटों से ज़्यादा मिले = वही), वरना नाम और किस्म से
+    let same = null; for (const n of items) { const g = f.ix.get(norm(n)); if (g !== undefined) { same = Math.max(same ?? 0, rank.filter(x => x < rs[g]).length / rank.length * .75); continue } const i = w.ix.get(norm(n)), k = kind(n), a = i === undefined ? null : pct(s[w.n0 + i] - w.mu[w.n0 + i]), b = k ? pct(Math.max(...w.kinds.map((x, j) => x === k ? s[j] - w.mu[j] : -99))) : null; if (a === null && b === null) { same = null; break } const v = a === null ? b + SAME - KSAME : b === null ? a : (a + b) / 2; same = Math.max(same ?? 0, v) }
     return { good, like: w.neg[bi - w.good], bag: sum(w.bag[0], w.bag[1]) / all, same, h }
   }
   const r = line.then(go).catch(e => { console.error('फ़ोटो की जाँच', e.message); return null }).finally(drop); line = r

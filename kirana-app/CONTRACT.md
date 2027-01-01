@@ -79,3 +79,5 @@ When the owner saves a UPI ID in the shop settings, the app server creates the s
 
 ## पहुँचाने की फ़ोटो की जाँच (ऐप 3.1)
 - ऐप का सर्वर फ़ोटो को खुद देखता है (vis.mjs, मुफ़्त मॉडल, फ़ोटो बाहर नहीं जाती)। `orders.pchk`: null = जाँच बाकी, ok, ask = मालिक देखे, none = बिना फ़ोटो पूरा हुआ। **फ़ोटो ग्राहक को तभी दिखाएँ जब `orders.proof > 0`।** ask में proof 0 रहता है, फ़ोटो proofs में होती है।
+
+- Item photos (3.2): the app shows the shop's own photo, else `SITE_URL/pics.json` by name, else the same rules as the website's server/pics.js, copied into the app at build time (src/ui/picrule.js, look.js). If data/pics.txt, look.js or the file names in public/pics change, tell the app side. vis/ref.bin + ref.json hold ready vectors of public/pics/p for the delivery check (names in lower case).
