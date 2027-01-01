@@ -159,7 +159,7 @@ export function online({ Q, tx, Err, txt, device, limit }) {
         if (to === 'accepted' && b.q && typeof b.q === 'object') {
           items = items.map(i => { const n = Object.hasOwn(b.q, i.id) ? Number(b.q[i.id]) : i.q; need(Number.isFinite(n) && n >= 0 && n <= i.q, 'मात्रा सिर्फ़ घटा सकते हैं'); return { ...i, q: Math.round(n * 1000) / 1000, amt: r2(n * i.r) } }).filter(i => i.q > 0); need(items.length, 'कुछ भी नहीं दे सकते तो "मना करें" दबाएँ'); sub = r2(items.reduce((a, i) => a + i.amt, 0)); total = r2(sub + Number(o.ship))
         }
-        if (to === 'done') need(o.pay === 'cod' || o.paid, 'पहले "पैसा मिल गया" दबाएँ, या ग्राहक के पेमेंट का इंतज़ार करें')
+        if (to === 'done') need(o.pay === 'cod' || o.paid || b.cash === true, 'पहले "पैसा मिल गया" दबाएँ, या ग्राहक के पेमेंट का इंतज़ार करें')
         const cash = to === 'done' && !o.paid
         return (await q('update kirana_app.orders set status=$2, why=$3, items=$4, sub=$5, total=$6, dev=case when $2=$7 then $8::int else dev end, paid=paid or $9, paid_at=case when $9 then now() else paid_at end, pay_how=case when $9 then $10 else pay_how end where id=$1 returning *', [o.id, to, txt(b.why, 200), JSON.stringify(items), sub, total, 'done', d.no, cash, 'नकद']))[0]
       })
