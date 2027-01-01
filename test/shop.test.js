@@ -179,3 +179,13 @@ test('खोज: किसी भी लिपि में, छोटी गल
   assert.equal(find(L, 'xyzq').length, 0); assert.equal(kinds(L, 'hi').length, 0)
 })
 test('CSV पढ़ना', () => assert.deepEqual(csv.parse('\uFEFFname;price\r\n"आटा; 5 किलो";265\r\n'), [{ name: 'आटा; 5 किलो', price: '265' }]))
+
+test('हर सामान पर असली फ़ोटो', async () => {
+  const fs = await import('node:fs'), { picOf } = await import('../server/pics.js'), pub = new URL('../public/', import.meta.url)
+  const all = JSON.parse(fs.readFileSync(new URL('pics.json', pub), 'utf8'))
+  for (const v of new Set(Object.values(all))) { assert.match(v, /^pics\/[pk]\/[\w-]+\.webp$/); assert.ok(fs.existsSync(new URL(v, pub)), v) }
+  assert.match(picOf('Tata Salt 1kg', '', 'तेल-मसाला'), /^pics\/p\//)
+  assert.equal(picOf('Tata Salt 500g', '', 'तेल-मसाला'), picOf('Tata Salt 1kg', '', 'तेल-मसाला'))
+  for (const n of ['Kuch Naya Cheez 5kg', 'नया सामान', 'XYZ Soap 90g']) assert.ok(fs.existsSync(new URL(picOf(n, '', 'साबुन'), pub)), n)
+  assert.ok(picOf('XYZ Soap 90g', '', 'और सामान').includes('/k/soap'))
+})

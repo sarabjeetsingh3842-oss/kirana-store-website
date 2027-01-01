@@ -193,3 +193,25 @@ html:not(.dv) .tk li{overflow-wrap:anywhere}
 @media(max-width:760px){.kn{gap:5px}.kn button{font-size:14.5px;padding:3px 10px;min-height:36px}.lh{flex-wrap:wrap}.so{gap:6px}.lh .so select{max-width:30vw}}
 .kn+.pgr .pgt{--mh:212px}body[data-p=account] main>.hh{padding-top:22px}#gu{min-height:46svh}body[data-p=account] main>.sh{margin:10px 0}
 @media(max-width:760px){.kn+.pgr .pgt{--mh:134px}}
+/* असली फ़ोटो: सफ़ेद ज़मीन, कोई बना हुआ मंच या 3D झुकाव नहीं */
+.pp{display:block;background:#fff;object-fit:contain!important;border-radius:6px;filter:none!important}
+.cd .pic,[data-k] .cd .pic,.pic{background:#fff!important;border-radius:calc(min(var(--rad),14px) + 2px)!important;padding:6px!important;overflow:hidden;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 11%,#0000)!important;margin:0}
+.cd .pic>.pp{width:100%;height:100%;object-position:50% 50%!important;transform-origin:50% 50%;max-width:none}.cd .pic:before{display:none}
+.cd:is(:hover,.hot) .pic>.pp,.ln li:hover .pic>.pp{animation:none;transform:scale(1.07)}.cd.e,[data-k] .cd.e{background:none!important;visibility:hidden}
+.cd .of{z-index:2}
+.mi>.tp{height:118px;margin-top:0;border-radius:calc(var(--rad)*.6);overflow:hidden;background:#fff}.mi>.tp>.pp{height:100%;transform:none;transition:transform .45s var(--ez)}.mi:is(:hover,.hot)>a>.pp{animation:none;transform:scale(1.08)}
+.scr{transform:none;background:var(--night)}.scr .sl{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s;will-change:transform,opacity}.scr .sl.on{opacity:1;z-index:1;animation:kb 9s ease-out both}@keyframes kb{from{transform:scale(1.1) translateX(1.2%)}to{transform:scale(1.01)}}.sl:nth-child(even).on{animation-name:kb2}@keyframes kb2{from{transform:scale(1.02)}to{transform:scale(1.1) translateX(-1.2%)}}
+.film .shade{z-index:1;background:linear-gradient(color-mix(in srgb,var(--night) 22%,#0000),color-mix(in srgb,var(--night) 30%,#0000) 34%,color-mix(in srgb,var(--night) 78%,#0000) 66%,color-mix(in srgb,var(--night) 97%,#0000))}.film>:is(.cap,.walk){z-index:2}
+.cap h1 small{display:block;font-size:.4em;line-height:1.3;color:var(--y);margin-bottom:.18em}[data-h=panel] .cap h1 small{color:var(--rd)}
+.walk i{border-radius:8px;overflow:hidden}.walk i>img{object-fit:cover}.walk i:has(img){height:56px}
+.tl i:not(.rp){inset:0;z-index:0}.tl i:not(.rp)>img:only-child{width:100%;height:100%;aspect-ratio:auto;object-fit:cover;margin:0;transform:none;transition:transform .7s var(--ez)}.tl:hover i:not(.rp)>img:only-child{animation:none;transform:scale(1.07)}.tl>:is(h3,span){position:relative;z-index:2}
+:is([data-w=tile],[data-w=arch]) .tl{overflow:hidden;background:var(--night);color:#fff;text-shadow:0 1px 10px #000a}:is([data-w=tile],[data-w=arch]) .tl i:not(.rp){position:absolute;margin:0}:is([data-w=tile],[data-w=arch]) .tl i:not(.rp):after{content:"";position:absolute;inset:0;background:linear-gradient(#000b,#0003 62%,#0000)}[data-w=arch] .tl i:not(.rp)>img:only-child{width:100%}
+[data-w=disc] .tl i:not(.rp)>img:only-child{width:100%;height:100%}[data-w=disc] .tl i:not(.rp){background:none}[data-w=row] .tl i:not(.rp){height:84%;border-radius:calc(var(--rad) + 2px)}
+.stage,[data-d=sona] .stage{background:#fff;perspective:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 11%,#0000)}.tilt{inset:18px;transform:none}.tilt>.pp{animation:none;border-radius:10px;transition:transform .6s var(--ez)}.stage.hot .tilt>.pp{transform:scale(1.06)}.smp{position:absolute;inset:auto 12px 10px;text-align:center;font-size:13.5px;line-height:1.35;color:#4b575c}.stage:has(.smp) .tilt{bottom:44px}
+@media(max-width:760px){.mi>.tp{height:84px;margin-top:0}.nr .mi>.tp{height:76px}.cd .pic{padding:4px!important}.tilt{inset:10px}.stage:has(.smp) .tilt{bottom:36px}.smp{font-size:12.5px;bottom:7px}.walk i:has(img){width:44px;height:30px}.walk i>img{max-height:30px!important}.film .shade{background:linear-gradient(color-mix(in srgb,var(--night) 30%,#0000),color-mix(in srgb,var(--night) 26%,#0000) 30%,color-mix(in srgb,var(--night) 82%,#0000) 60%,color-mix(in srgb,var(--night) 98%,#0000) 84%)}}
+@media(min-width:1560px) and (min-height:800px){.mi>.tp{height:146px}}
+@media(min-width:761px){.nr .mi>.tp{height:82px}}@media(min-width:761px) and (max-height:760px){.nr .mi>.tp{height:54px}.nr .mi{padding:8px;gap:4px}}
+.wall .tl i:not(.rp)>img:only-child{display:block!important}
+@media(min-width:761px) and (max-height:760px){.pd h1{font-size:clamp(24px,2.5vw,34px)!important;line-height:1.2!important}.pd .bp{margin:2px 0}}
+:is([data-w=tile],[data-w=arch]) .tl i:not(.rp){inset:0;height:100%;width:100%;flex:none}
+[data-h=mid] .film .shade{background:linear-gradient(color-mix(in srgb,var(--night) 40%,#0000),color-mix(in srgb,var(--night) 58%,#0000) 45%,color-mix(in srgb,var(--night) 97%,#0000))}

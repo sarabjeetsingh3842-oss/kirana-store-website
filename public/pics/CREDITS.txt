@@ -1,0 +1,122 @@
+PHOTO CREDITS / फ़ोटो किसने खींची
+
+1. pics/p/ : photos of the actual packs
+ Open Food Facts, Open Beauty Facts and Open Products Facts contributors, https://world.openfoodfacts.org
+ Licence: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+ The file name starts with the product barcode: https://world.openfoodfacts.org/product/<barcode>
+ Changed: cropped, turned, some backgrounds removed, resized. The changed photos are under the same licence.
+ Brand names and pack designs belong to their owners.
+
+2. pics/k/ : sample photos of the kind of goods, and pics/s/spices
+ a) Amazon Berkeley Objects Dataset, (c) Amazon.com, https://amazon-berkeley-objects.s3.amazonaws.com/index.html
+    Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+    Changed: cropped, labels and brand names removed, colours changed in some, resized. Amazon does not endorse this site.
+ b) Open Images (Flickr), licence CC BY 2.0, https://creativecommons.org/licenses/by/2.0/ , cropped and resized:
+    - 柔膚順髮_精油皂 by a- kang: https://www.flickr.com/photos/akang/336483509
+    - Indian pickles in progress by Alex "Skud" Bayley: https://www.flickr.com/photos/alexsbayley/8325484858
+    - opening by Alex Gilbert: https://www.flickr.com/photos/alex012/3530139557
+    - Busch Gardens 015 by Amanda: https://www.flickr.com/photos/spakattacks/267515306
+    - engomada by Ana María Guardia: https://www.flickr.com/photos/palabrerio/2764651910
+    - Revolution vodka by Andy Wright: https://www.flickr.com/photos/rightee/4357648
+    - Dia 145: Seguridad by Angel Arcones: https://www.flickr.com/photos/freddy-click-boy/3373817994
+    - _MG_8039 by babbagecabbage: https://www.flickr.com/photos/babbagecabbage/3277083605
+    - King of all south-Indian tiffins by balu: https://www.flickr.com/photos/balusss/15305998218
+    - Foraged Walnuts by Beck: https://www.flickr.com/photos/beckayork/6165848747
+    - Fairetta Guaraná split by Bodo: https://www.flickr.com/photos/schoko-riegel/7277998422
+    - Nussini Haselnuss split by Bodo: https://www.flickr.com/photos/schoko-riegel/8553106825
+    - Two bars of Boring Soap by Boring Soap: https://www.flickr.com/photos/boringsoap/5094566080
+    - First Cheddar Tasting by Brian Boucheron: https://www.flickr.com/photos/bert_m_b/7820006274
+    - PA310943 by CCFoodTravel.com: https://www.flickr.com/photos/cumidanciki/15675796711/
+    - CreativeTools.se - PackshotCreator - Genzo LED flashlight v1 by Creative Tools: https://www.flickr.com/photos/creative_tools/5639920426
+    - Crocante y esponjosos by Cristina Valencia: https://www.flickr.com/photos/cristinavalencia/2323496232
+    - Candy by Curt Smith: https://www.flickr.com/photos/curtsm/3128835817
+    - Fresh strawberries with vanilla ice cream #food by Daniel Chow: https://www.flickr.com/photos/danielchownet/8286984759
+    - •Gulab Jamun•  Indian dessert made of milk-based balls soaked in sweet syrup by Debbie Tingzon: https://www.flickr.com/photos/ilove9and23/16314771038
+    - Brownie de chocolate by demi: https://www.flickr.com/photos/vaionnoth/8289128862
+    - Quick Rasmalai by Divya Kudua: https://www.flickr.com/photos/63585301@N08/10555623624
+    - Tomato Biriyani by Divya Kudua: https://www.flickr.com/photos/63585301@N08/21214254073
+    - Purple Majesty Millet by Dwight Sipler: https://www.flickr.com/photos/photofarmer/4968795499
+    - glutathione by earthlydelights: https://www.flickr.com/photos/earthlydelights/4649348029
+    - 개절죽 by Eugene Kim: https://www.flickr.com/photos/eekim/5702199799
+    - #mnm world #newyork by Farhan Chawla: https://www.flickr.com/photos/farhan/7265004966
+    - Photo of Grilling by Foodista: https://www.flickr.com/photos/foodista/3749103599
+    - 200612_yemen-26 by Franco Pecchio: https://www.flickr.com/photos/aiace/351528619
+    - Biscotti russi al miele by fugzu: https://www.flickr.com/photos/70253321@N00/2911731132
+    - 豚キムチスパゲティ by giovanniscanavino: https://www.flickr.com/photos/86365166@N00/5848699615
+    - 明太子バタースパゲティ by giovanniscanavino: https://www.flickr.com/photos/86365166@N00/4551763976
+    - Jardins Secrets @ Vaulx @ Pays de l'Albanais by Guilhem Vellut: https://www.flickr.com/photos/o_0/15325549455
+    - Homemade Worcestershire sauce progress. by Isaac Wedin: https://www.flickr.com/photos/izik/4035169781
+    - pasta misti by Jameson Fink: https://www.flickr.com/photos/jamesonfink/11873788614
+    - Ceviche UK by Javi Vte Rejas: https://www.flickr.com/photos/mediaflema/7986063670
+    - Dulce de Membrillo by Javier Lastras: https://www.flickr.com/photos/jlastras/4086830283
+    - Mmm...ramen in chili oil by jeffreyw: https://www.flickr.com/photos/jeffreyww/4618649115
+    - Ripe tomatoes by Jessica Spengler: https://www.flickr.com/photos/wordridden/3479301375
+    - couscous salad by jules: https://www.flickr.com/photos/stone-soup/1102730459
+    - Ultimate Reeses Pieces Cookies by kae71463: https://www.flickr.com/photos/75231152@N00/8258616628/
+    - 焦糖蛋班期 by Kansir: https://www.flickr.com/photos/kansirnet/18861786431
+    - Banana Walnut Pancakes with Raspberry Pineapple Sauce by Kari Sullivan: https://www.flickr.com/photos/ilovemypit/4020253326
+    - Wrapping by Kate Ter Haar: https://www.flickr.com/photos/katerha/6476170803
+    - Yummies by Kathryn Decker: https://www.flickr.com/photos/waponigirl/261785340
+    - R0012377 by Keng Susumpow: https://www.flickr.com/photos/kengz/3569737416
+    - Zdjęcie0094 by Konrad Gruza: https://www.flickr.com/photos/customek/3852012749
+    - June 27, 2015 at 05:27PM by kristin sloan: https://www.flickr.com/photos/kristinsloan/18593986663
+    - ピザポテトオリーブ＆ガーリック by lightecs: https://www.flickr.com/photos/lightecs/8195266951
+    - Quinoa by Lisa Cyr: https://www.flickr.com/photos/borderlys/3831965675
+    - img_77671_instant_noodles_380_450x360 by lokecheokquen: https://www.flickr.com/photos/27263294@N07/3603588654
+    - Candy-candy-30424659-2560-1707 by Lorena Cupcake: https://www.flickr.com/photos/julietbanana/22017223570
+    - Pumpkin, spinach and courgette soup by Luca Nebuloni: https://www.flickr.com/photos/nebulux/8457433317
+    - Luxury Cola by Luxury Liqueur: https://www.flickr.com/photos/75749011@N07/6806467869
+    - Natura by Marcos André: https://www.flickr.com/photos/marcodede/152629722
+    - popcorn planet by Mark: https://www.flickr.com/photos/eggrole/4922667960
+    - 20141031_125555 by MinaLegend: https://www.flickr.com/photos/78899439@N02/15793889221
+    - henned hands - mother daughter by Mynde Mayfield.com: https://www.flickr.com/photos/myndemayfield/7543876252
+    - Penne Gorgonzola by Naotake Murayama: https://www.flickr.com/photos/naotakem/4426803862
+    - aloe vera by Olga Berrios: https://www.flickr.com/photos/ofernandezberrios/2846295298
+    - Edwin Jagger rak-set by Per Ljung: https://www.flickr.com/photos/ljungsgarderob/6115179019
+    - Feta by Rebecca Siegel: https://www.flickr.com/photos/grongar/4721425358
+    - 26-DSCF1167 by Reedz Malik: https://www.flickr.com/photos/anakbrunei/8643200194
+    - Red leicester by Richard North: https://www.flickr.com/photos/richardnorth/7696750100
+    - chocolate cake by Salvatore D'Alia: https://www.flickr.com/photos/saldalia/8253455978
+    - Match by Samuel M. Livingston: https://www.flickr.com/photos/39747297@N05/5229733753
+    - chile vinegar by Scott Veg: https://www.flickr.com/photos/thrivingveg/8462101754
+    - Handmade Chocolate covered Gray Sea Salted Caramels by Shari's Berries: https://www.flickr.com/photos/sharisberries/15791151899
+    - STP62105 by Siona Karen: https://www.flickr.com/photos/sionakaren/3918289387
+    - Geophone - SM-24 by SparkFun Electronics: https://www.flickr.com/photos/sparkfun/8679001340
+    - John Baker's Biker Stiefelette Lammfell gefüttert 4236 Kalbsleder schwarz (1) by SPERA.de Designerschuhe, Taschen und Accessoires: https://www.flickr.com/photos/spera-designerschuhe/16578220015
+    - Jersey Junction Candy September 04, 20112 by Steven Depolo: https://www.flickr.com/photos/stevendepolo/6193606246
+    - Roasted Pumpkin Seeds by Steven Depolo: https://www.flickr.com/photos/stevendepolo/15523390219
+    - Mixed Candy Macro World Refugee Day Garfield Park and Crippled Squirrel June 24, 20117 by Steven Depolo: https://www.flickr.com/photos/stevendepolo/5941149905
+    - 今夜はシチュー by Takanori Ishikawa: https://www.flickr.com/photos/ishikawa_takanori/2390183702
+    - Mosquito by tanakawho: https://www.flickr.com/photos/28481088@N00/1503042055
+    - i like it by Tarek Siala: https://www.flickr.com/photos/tarksiala/2059546951
+    - Nada 2008 'Cha Chan Yi Wei' Nannuo by teajournaling: https://www.flickr.com/photos/teajournaling/2777781008
+    - 2.12.09: drink me by Team Dalog: https://www.flickr.com/photos/thedalogs/3276228160
+    - Homemade Sunscreen | The Dabblist by thedabblist: https://www.flickr.com/photos/64636759@N07/9065577946
+    - Cracker by Tony Alter: https://www.flickr.com/photos/78428166@N00/7979980122/
+    - the afformentioned by tracy ducasse: https://www.flickr.com/photos/teagrrl/2428397
+    - Because I'm a complete nerd by V Smoothe: https://www.flickr.com/photos/vsmoothe/184322606
+    - doichang by Vee Satayamas: https://www.flickr.com/photos/vscript/10725399844
+    - 300ml de água morna + 100ml de óleo + o tablete de fermento + 1 colher de sobremesa de açúcar + a mesma qtdd em sal, misture até dissover o fermento by Veg Lanches Each: https://www.flickr.com/photos/veglanches/2883098341
+    - Molly's Everyday Granola by Whitney: https://www.flickr.com/photos/whitneyinchicago/4825053226
+    - making custard cream (3) by yoppy: https://www.flickr.com/photos/spilt-milk/5699621465
+    - Old-Fashioned Broom by Zak Greant: https://www.flickr.com/photos/zak/6790208558
+    - Measuring the Ruler by zeevveez: https://www.flickr.com/photos/zeevveez/14318821120
+ c) Pexels, https://www.pexels.com/license/ , cropped and resized
+
+3. pics/h/ : large photos on the home page, pics/s/ledger and pics/s/cash
+ Photographers on Pexels, https://www.pexels.com/license/ , cropped and resized:
+    - https://www.pexels.com/photo/625422/
+    - https://www.pexels.com/photo/1516421/
+    - https://www.pexels.com/photo/109277/
+    - https://www.pexels.com/photo/165228/
+    - https://www.pexels.com/photo/1058035/
+    - https://www.pexels.com/photo/41185/
+    - https://www.pexels.com/photo/364726/
+    - https://www.pexels.com/photo/1322841/
+    - https://www.pexels.com/photo/1393382/
+    - https://www.pexels.com/photo/227908/
+    - https://www.pexels.com/photo/674483/
+    - https://www.pexels.com/photo/375904/
+    - https://www.pexels.com/photo/206299/
+    - https://www.pexels.com/photo/33197/
+    - https://www.pexels.com/photo/5956/

@@ -1,0 +1,293 @@
+butter: amul butter
+namkeen: navratan mix
+toffee: juzt jelly|londonderry
+spraycan: surface spray
+penne: pazzta mushroom
+chips: masala chips
+cracker: monaco
+sona: sona masoori
+vanaspati: vanaspati
+nariyal: nariyal bura
+soy: dark soya
+noodles: (double masala|cup|atta) noodles
+macaroni: masala pasta
+chai: masala chai
+muesli: muesli
+bura: baking soda
+popcorn: zzzz
+choc: kitkat pops
+candy: pulse |cough drops
+babycream: face cream
+bodycream: soft cream
+bura: nali saaf
+haldi: kumkum
+dbar: (ghadi|henko|rin|sunlight|tide)( detergent)? bar
+imli: imli khajur|tamarind
+garbage: kooda bag|garbage bag
+dustpan: dustpan
+brush: farsh dhone ka brush
+clothbrush>brush: kapde dhone ka brush
+glove: dastane|gloves
+cloth: duster kapda|sponge wipe|pocha$|microfiber
+scrub: juna|scrub|sponge
+naphthalene: naphthalene
+mop: mop
+jhadu: jhadu|broom
+tbrush: toilet brush
+wiper: wiper
+bucket: balti
+floorclean: phenyl|gonyle|nimyle
+mosquito: machhar|all out|good knight|maxo|mosquito bat|racquet|mortein (coil|machine|refill)
+spraycan: baygon|hit .*spray|mortein .*spray|room spray|shaving foam
+facewash: face wash
+floorpurple: lizol .*(lavender|jasmine)
+floorpink: lizol .*(rose|sandal)
+floorlemon: lizol|domex floor
+bathclean: bathroom cleaner
+toiletclean: harpic .*(1l|750ml)|sanifresh
+freshgel: odonil|aer |flushmatic|drain xpert|glue pad|rat kill
+glassclean: colin|mr muscle
+polish: polish
+dishtub: tub bar|vim bar|exo bar
+dishgel: dishwash gel|exo liquid|vim liquid
+softener: comfort|fabric whitener|neel|vanish
+liquid: (liquid|matic liquid).*(l|kg|g|ml)$&wash
+powder: wash powder|powder&wash
+powder: herba?l? ?o? wash powder|herbo wash powder
+dbar: bar&wash|wash cake|safed cake
+soaporange: soap.*&(sandal|turmeric|haldi|mysore|glycerine|pears|honey)
+soapbrown: 18 herbs soap|neem soap|lifebuoy
+refill: handwash refill
+handwash: handwash
+sanitizer: sanitizer
+soap: soap|gel bar|alum bar
+toothbrush: toothbrush
+mouthwash: mouthwash
+toothpaste: toothpaste|gel 150g|dant kanti|closeup|colgate|pepsodent|sensodyne
+talc: toothpowder|manjan|talc|dreamflower|nycil
+babyoil: baby massage oil|almond hair oil|kesh kanti almond|badam tail
+babycream: baby cream|rash cream
+babybottle: baby shampoo|baby lotion
+wipes: wipes
+diaper: diaper|pants|active baby
+pad: stayfree|sofy|whisper
+cerelac>cerealbowl: cerelac|ceregrow
+hairoil>oil: hair oil|nihar|advansed|lal tail|castor oil
+haircolor>henna: hair colour|color naturals|casting creme|henna|neem pack
+lotion: lotion|conditioner|serum
+shampoo: shampoo|kesh kanti|head and shoulders sachet
+aloe: aloe vera gel|aloevera juice
+cartridge: cartridge
+razor: razor
+shavebrush: shave brush
+shavecream: shaving cream
+deo: deo|axe |trance spray|roll on|after shave|gulbahar|keora
+kajal: kajal
+lipbalm: lip balm
+jelly: petroleum jelly
+bodycream: cream.*&skin|nivea creme|boroplus
+plaster: hansaplast|band aid
+buds: cotton (ear )?buds
+cotton: cotton batti
+thermo: thermometer
+vaporub: vaporub|inhaler
+syrup: syrup|drops|pudin hara|kaadha|pravahi|antiseptic
+candy: lozenges|cough drops
+pills: eno |chyawanprash
+coin: coin cell
+dcell: d size
+battery: batter
+torch: torch
+plug: multiplug
+tube: tubelight
+bulb: bulb
+tape: tape
+candle: candle|mombatti
+match: machis
+incense: agarbatti|dhoop|sambrani
+camphor: camphor
+kumkum: kumkum
+pencil: pencil
+correction: correction
+geometry: geometry
+glue: fevi
+gelpens: gel pen
+pens: pen 
+spiral: spiral
+notebook: notebook
+paper: copier
+gift: gift paper
+balloon: gubbare
+pin: safety pin
+foil: foil
+wrap: food wrap
+cup: cup 150|glass 200
+plate: plate&kagaz
+plate: paper plate
+patta: patta plate
+ktowel: kitchen towel
+spoon: chammach
+napkin: napkin|tissue paper|origami tissue
+tp: toilet paper|toilet roll
+toothpick: toothpick
+# खाना
+icecream: ice cream
+pista: pista
+popcornkernel>makai: popcorn
+makhana: makhana
+peanut: mungfali dana|salted peanuts
+walnut: akhrot|walnut
+alsi: alsi
+anjeer: anjeer
+almond: badam khula
+chia: chia
+magaz: kaddu|magaz|pumpkin
+cashew: kaju
+blackraisin: kali kishmish|black raisins
+raisin: kishmish|raisins
+dates: khajoor (khula|desert|)|arabian khajoor|kalmi
+nariyal: gola khula
+imlichutney>dates: khajur chutney
+nakul: nakul|nariyal bura
+gudpowder: jaggery powder|gud powder|brown sugar|desi khand
+gud: gud 
+mishri: mishri|crystal sugar
+bura: bura cheeni
+sugar: cheeni|sugar$|sugar [0-9]|organic sugar|sulphurless
+greentea: green tea
+chai: tea|chai patti
+coffee: bru |nescafe
+paste: garlic paste|ginger paste
+redchutney: schezwan chutney|szechwan|tomato puree
+imli: imli khuli|tamarind
+chutney: pudina|bhelpuri
+pickle: pickle
+gulabjamun: gulab jamun
+rasgulla: rasgulla|rajbhog|rasmalai
+kheer: kheer|payasam|rabdi|kulfi
+laddu: ladoo|peda
+idli: dahi vada|dhokla
+dosa: dosa mix
+upma: upma
+pohamix>poha: poha
+biryani: biryani|fried rice|bisibele
+curry: rajma masala ready
+papad: papad (jeera|baat)|jeera papad|moong papad|masala papad|udad papad|appalam|khakhra
+aampapad>gudpaste: aam papad|gulkand
+mixdal: mix dal
+toor: arhar|toor
+chana: bhuna chana|chana dal
+kabuli: kabuli
+kalachana: kala chana
+lobia: lobia
+masoorsabut: kali masoor|masoor dal whole
+masoor: masoor
+moongchilka: moong dal chilka
+moongsabut: moong sabut|green moong
+moong: moong
+rajma: rajma kashmiri
+rajmachitra: rajma chitra
+sabudana: sabudana
+matar: safed matar
+soya: soya badi
+uradgota: urad sabut|urad dal whole
+urad: urad
+tamatar: tamatar
+aloo: aloo
+pyaz: pyaz
+egg: ande
+multigrain>atta: .*&zz
+bajra: bajra
+jowar: jowar
+ragi: ragi
+gehu: gehu
+chawalatta: chawal ka atta|singhare|kuttu
+idlirava>suji: rava|suji (barik|rava)
+maida: maida
+besan: besan (khula|1kg)|sattu
+atta: atta [0-9(k]|multigrain atta|protein atta|sampoorna
+dalia: dalia
+murmura: murmura
+poha: poha
+muesli: muesli
+sama: sama chawal
+tukda: tukda|dubar
+ubla: ubla|boiled rice
+idlirice: idli chawal
+kolam: kolam|sada
+sona: sona masoori
+basmati: basmati|mogra|rice 5kg
+kutimirch>kashmirichilli: kuti|kutilal
+mirchpowder: mirch powder|chilli powder
+kashmiri: kashmiri
+mirch: mirch sabut (khuli|100g)&lal
+kalimirch: kali mirch
+haldi: haldi|turmeric
+dhaniapowder: dhania powder
+dhania: dhania sabut
+jeerapowder: jeera powder
+shahjeera: shahi jeera
+jeera: jeera
+ajwain: ajwain
+elaichi: elaichi [k0-9]|hari elaichi
+kalatil: kala til
+khuskhus: khus khus|posta
+laung: laung
+methi: methi
+rai: rai sarson|phoran
+til: safed til
+saunf: saunf
+garam: garam masala whole
+masala: masala|sambar|rasam|puliogare|hing|cubes|jaljeera
+chilli>schezwan: zzzz
+sendha: sendha
+kalanamak: kala namak
+salt: salt
+ghee: ghee
+vanaspati: vanaspati
+oil: refined|sunflower|surajmukhi|soya|palm|rice bran|deepam
+mustardoil: mustard|sarson
+oil: tel |oil
+honey: honey
+milk: milk pouch|toned milk|coconut milk
+lassi: lassi|chaas
+curd: curd|dahi
+butter: butter tub
+paneer: malai paneer
+gems: gems
+lolli: lollipop|kitkat pops
+jellybear: jelly bears|fruit tella
+gum: chewing gum|mentos|boomer
+candy: candy|orange bite|rola cola|hajmola
+toffee2: eclairs|choclairs|toffee
+wafer: perk|kitkat|crackle|moosha|choco wafer
+choc: dairy milk|chocominis|mini treats|kinder
+choco: horlicks choc|womens plus|bournvita|boost|milo|junior horlicks chocolate
+milk: horlicks
+brownie: brownie|layered cake
+cake: cake|yumfills
+bread: bread
+rusk: rusk
+chips: chips|lays|pringles|wafers|chipps
+namkeen: bhujia|namkeen|mix 350|tadka|cornflakes mix
+cracker: monaco|50-50|cheese crackers
+cookies: choco chip|almonds|chunks|fills|cookies|dark crunch|hide and seek
+biscuit: bisc|oreo|milk bikis|glucose|shines|biscoff
+can: can [0-9]|red bull|energy drink
+waterb: water|soda|lemon 200ml|sparkling
+water: water 5l
+sharbat: sharbat|apple
+juice: juice|rasna|tang|slice
+bakingsoda>bura: baking soda
+sevai: vermicelli|sevai
+spaghetti: spaghetti
+macaroni: macaroni|cheese pasta
+penne: penne
+pasta: pasta
+noodles2: goreng|schezwan noodles|manchurian|chowmein|buldak
+noodles: noodle|ramyun|ramen
+ketchup: ketchup
+vinegar: vinegar
+mayo: mayonnaise
+soy: soya sauce
+soup: soup
