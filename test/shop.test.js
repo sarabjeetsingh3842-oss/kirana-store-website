@@ -150,4 +150,11 @@ test('हर भाषा की फ़ाइल पूरी है', () => {
   const used = ['shop.js', 'art.js'].map(f => fs.readFileSync(new URL('../public/' + f, import.meta.url), 'utf8')).join(''); for (const m of used.matchAll(/\bt\('(\w+)'[,)]/g)) assert.ok(m[1] in hi, m[1])
   for (const m of fs.readFileSync(new URL('../server/app.js', import.meta.url), 'utf8').matchAll(/'(e_\w+)'/g)) assert.ok(m[1] in hi, m[1])
 })
+test('सारी दुकानें मिटने के बाद: साफ़ पेज, और पहली दुकान वापस नहीं बनती', async () => {
+  const d = await openDb({ dir: '' }); await seed(d); await d.q("insert into kirana_app.conf(k,v) values('cleared','true')"); await d.q("delete from kirana_app.slugs where shop='main'"); await d.q("delete from kirana_app.recs where shop='main'"); await d.q("delete from kirana_app.shops where id='main'")
+  assert.equal(await seed(d), null); assert.equal((await d.q('select 1 from kirana_app.shops')).length, 0)
+  const s = createApp({ db: d, fetch: fake }).listen(0); await new Promise(r => s.on('listening', r)); const u = `http://127.0.0.1:${s.address().port}`
+  for (const [p, code, want] of [['/', 200, 'अपनी दुकान का लिंक'], ['/health', 200, 'ok'], ['/d/om-guru', 404, 'दुकान अभी बंद'], ['/d/om-guru/o/x', 404, 'दुकान अभी बंद'], ['/o/x', 404, 'दुकान अभी बंद'], ['/cart', 404, 'दुकान अभी बंद'], ['/api/shop', 404, 'e_noshop'], ['/d/om-guru/api/shop', 404, 'e_noshop'], ['/sitemap.xml', 200, '<loc>']]) { const r = await fetch(u + p), x = await r.text(); assert.equal(r.status, code, p); assert.ok(x.includes(want), p) }
+  s.closeAllConnections(); s.close(); await d.close()
+})
 test('CSV पढ़ना', () => assert.deepEqual(csv.parse('\uFEFFname;price\r\n"आटा; 5 किलो";265\r\n'), [{ name: 'आटा; 5 किलो', price: '265' }]))

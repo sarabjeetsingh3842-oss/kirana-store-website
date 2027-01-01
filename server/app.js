@@ -177,7 +177,12 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
 
   // ---------- पेज ----------
   const bySlug = async k => (await q('select s.* from kirana_app.slugs g join kirana_app.shops s on s.id=g.shop where g.slug=$1', [k]))[0]
-  const lost = (req, res) => { if (req.url.startsWith('/api/')) throw new Bad('e_noshop', 404); res.status(404).type('html').send('<!doctype html><html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>दुकान नहीं मिली</title><body style="font:20px/1.6 sans-serif;padding:15vh 24px;max-width:34em;margin:auto"><h1>यह दुकान नहीं मिली</h1><p>लिंक अधूरा हो सकता है। जिस दुकान ने लिंक भेजा है, उससे लिंक फिर से माँगें।</p>') }
+  // दुकान न मिले या मिट गई हो: एरर नहीं, साफ़ पेज। दुकानों की सूची यहाँ कभी नहीं दिखती।
+  const lost = (req, res, code = 404) => {
+    if (/^\/api(\/|$)/.test(req.url)) throw new Bad('e_noshop', 404)
+    const [a, b] = code === 200 ? ['अपनी दुकान का लिंक खोलें', 'हर किराना दुकान की अपनी वेबसाइट है। दुकान ने WhatsApp पर जो लिंक भेजा है, उसे दबाएँ।'] : ['यह दुकान अभी बंद है', 'दुकान बंद हो गई है या लिंक अधूरा है। दुकानदार से नया लिंक माँगें।']
+    res.status(code).set('Cache-Control', 'no-cache').type('html').send(`<!doctype html><html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${a}</title><style>@font-face{font-family:K;src:url(/fonts/khand-devanagari-700-normal.woff2)}body{margin:0;min-height:100svh;display:flex;align-items:flex-end;background:#04151a url(/film/sd/000.webp) 50% 0/cover;color:#fff;font:19px/1.55 Mukta,"Noto Sans Devanagari",sans-serif}main{width:100%;padding:34vh 24px 9vh;text-align:center;background:linear-gradient(#04151a00,#04151ae6 46%,#04151a)}h1{font:700 clamp(42px,9vw,84px)/1.05 K,Mukta,sans-serif;margin:0 0 12px}p{max-width:32em;margin:auto}</style><main><h1>${a}</h1><p>${b}</p></main></html>`)
+  }
   const h = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), shell = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8')
   const S = express.Router(), FONT = { haveli: 'rozha-one-devanagari-400-normal', bagh: 'baloo-2-devanagari-700-normal', neel: 'teko-devanagari-700-normal', kesar: 'yatra-one-devanagari-400-normal', gulab: 'laila-devanagari-700-normal', sona: 'tiro-devanagari-hindi-devanagari-400-normal', chandni: 'rajdhani-devanagari-700-normal' }
   S.use('/api', api)
@@ -233,7 +238,8 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
   })
   app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /o/\nDisallow: /*/o/\nDisallow: /api/\nDisallow: /*/api/\nSitemap: ${site(req)}/sitemap.xml\n`))
   app.get('/sitemap.xml', async (req, res) => {
-    const u = ['/', ...CATS.map(c => '/c/' + encodeURIComponent(c)), ...(await q("select id from kirana_app.web_products where shop=$1", [req.shop?.id || 'main'])).map(p => '/p/' + encodeURIComponent(p.id)), ...(req.own ? [] : await q("select slug from kirana_app.shops where active and slug is not null and id<>'main' and coalesce(web->>'off','')<>'true'")).map(s => `/d/${s.slug}/`)]
+    const main = req.shop || (await q("select 1 from kirana_app.shops where id='main'")).length
+    const u = ['/', ...(main ? CATS : []).map(c => '/c/' + encodeURIComponent(c)), ...(await q("select id from kirana_app.web_products where shop=$1", [req.shop?.id || 'main'])).map(p => '/p/' + encodeURIComponent(p.id)), ...(req.own ? [] : await q("select slug from kirana_app.shops where active and slug is not null and id<>'main' and coalesce(web->>'off','')<>'true'")).map(s => `/d/${s.slug}/`)]
     res.type('xml').send(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${u.map(x => `<url><loc>${h(site(req) + x)}</loc></url>`).join('')}</urlset>`)
   })
   // ऑर्डर का छोटा लिंक: अपनी दुकान के पेज पर ले जाता है
@@ -243,7 +249,7 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
     if (req.method === 'GET' && s.slug && s.slug !== req.params.slug && !req.url.startsWith('/api/')) return res.redirect(302, `/d/${s.slug}${req.url}`)
     req.shop = s; req.base = '/d/' + req.params.slug; next()
   }, S)
-  app.use(async (req, res, next) => { const [s] = await q("select * from kirana_app.shops where id='main'"); if (!s) return res.status(404).end(); req.shop = s; req.base = ''; next() }, S)
+  app.use(async (req, res, next) => { const [s] = await q("select * from kirana_app.shops where id='main'"); if (!s) return lost(req, res, req.path === '/' ? 200 : 404); req.shop = s; req.base = ''; next() }, S)
 
   app.use((e, req, res, next) => {
     const code = e instanceof Bad ? e.code : e.status >= 400 && e.status < 500 ? e.status : 500

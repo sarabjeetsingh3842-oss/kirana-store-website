@@ -9,7 +9,8 @@ const on = v => [true, 1, '1', 'true'].includes(v)
 
 export const seed = db => db.tx(async q => {
   await q('select pg_advisory_xact_lock(820270102)')
-  if ((await q("select 1 from kirana_app.shops where id='main'")).length) return null
+  // एडमिन ने पहली दुकान मिटा दी हो ('cleared') तो वह दोबारा नहीं बनती
+  if ((await q("select 1 from kirana_app.shops where id='main' union all select 1 from kirana_app.conf where k='cleared'")).length) return null
   const has = async t => !!(await q('select to_regclass($1) as r', ['public.' + t]))[0].r
   const old = await has('settings') && await has('products')
   const s = { ...DEFAULTS, ...(old ? Object.fromEntries((await q("select k,v from settings where left(k,1)<>'_'")).map(r => [r.k, r.v])) : {}) }
