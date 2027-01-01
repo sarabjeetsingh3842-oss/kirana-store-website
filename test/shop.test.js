@@ -187,5 +187,6 @@ test('हर सामान पर असली फ़ोटो', async () => {
   assert.match(picOf('Tata Salt 1kg', '', 'तेल-मसाला'), /^pics\/p\//)
   assert.equal(picOf('Tata Salt 500g', '', 'तेल-मसाला'), picOf('Tata Salt 1kg', '', 'तेल-मसाला'))
   for (const n of ['Kuch Naya Cheez 5kg', 'नया सामान', 'XYZ Soap 90g']) assert.ok(fs.existsSync(new URL(picOf(n, '', 'साबुन'), pub)), n)
+  for (const [n, k] of [['मैगी नूडल 70 ग्राम', 'noodles|p/'], ['सेवई 200 ग्राम', 'sevai'], ['देसी घी', 'ghee'], ['नहाने का साबुन', 'soap']]) assert.match(picOf(n, '', 'और सामान'), new RegExp(k), n)
   assert.ok(picOf('XYZ Soap 90g', '', 'और सामान').includes('/k/soap'))
 })
