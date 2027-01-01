@@ -5,6 +5,8 @@ import { readFile } from 'node:fs/promises'
 import webpush from 'web-push'
 
 export const SITE = (process.env.SITE_URL ?? '').replace(/\/$/, '')
+/** लोगों को भेजे जाने वाले लिंक: ये पते सोए सर्वर को जगाकर फिर असली पेज खोलते हैं */
+export const LINK = (process.env.LINK_SITE || SITE).replace(/\/$/, ''), LINK_APP = (process.env.LINK_APP ?? '').replace(/\/$/, '')
 const KEY = process.env.PAY_KEY ? createHash('sha256').update(process.env.PAY_KEY).digest() : null
 export const seal = o => { const iv = randomBytes(12), c = createCipheriv('aes-256-gcm', KEY, iv), b = Buffer.concat([c.update(JSON.stringify(o)), c.final()]); return Buffer.concat([iv, c.getAuthTag(), b]).toString('base64') }
 export const unseal = t => { const b = Buffer.from(t, 'base64'), d = createDecipheriv('aes-256-gcm', KEY, b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()])) }
@@ -34,7 +36,7 @@ export function online({ Q, tx, Err, txt, device, limit }) {
   async function giveSlug(q, id, name) { const base = slugOf(name) || 'dukan'; for (let i = 0; ; i++) { const s = i === 0 && base.length > 2 && !NO.has(base) ? base : `${base}-${i < 20 ? i + 1 : randomBytes(3).toString('hex')}`; const [x] = await q('insert into kirana_app.slugs(slug,shop) values($1,$2) on conflict do nothing returning slug', [s, id]); if (x) { await q('update kirana_app.shops set slug=$2 where id=$1', [id, s]); return s } } }
   /** दुकान का पता: अपना डोमेन जुड़ा हो तो naam.domain, वरना SITE/d/naam */
   let dom = { v: '', t: 0 }; const base = async () => { if (Date.now() - dom.t > 30000) dom = { v: (await Q(`select v from kirana_app.conf where k='domain'`))[0]?.v?.base ?? '', t: Date.now() }; return dom.v }
-  const siteOf = (slug, b) => slug ? b ? `https://${slug}.${b}` : SITE ? `${SITE}/d/${slug}` : '' : ''
+  const siteOf = (slug, b) => slug ? b ? `https://${slug}.${b}` : LINK ? `${LINK}/d/${slug}` : '' : ''
   /** जिन दुकानों का डिज़ाइन तय नहीं, उन्हें बारी-बारी से देना, ताकि सबकी वेबसाइट अलग दिखे */
   async function fixDesign() { await tx(async q => { await q('select pg_advisory_xact_lock(820270102)'); const K = Object.keys(DESIGNS), l = await q(`select id from kirana_app.shops where not web ? 'design' order by at, id`); let [{ c }] = await q(`select count(*)::int c from kirana_app.shops where web ? 'design'`); for (const s of l) { const k = s.id === 'main' ? K[0] : K[c++ % K.length]; await q('update kirana_app.shops set web = web || $2 where id=$1', [s.id, { design: k, color: DESIGNS[k][1] }]) } }) }
   async function fixSlugs() { for (const s of await Q('select id, n from kirana_app.shops where slug is null')) await tx(q => giveSlug(q, s.id, s.n)) }
@@ -108,12 +110,12 @@ export function online({ Q, tx, Err, txt, device, limit }) {
     await Promise.all(l.map(async x => {
       if (!URL.canParse(x.endpoint) || new URL(x.endpoint).protocol !== 'https:' || !HOSTS.test(new URL(x.endpoint).hostname) || x.sub?.endpoint !== x.endpoint) return
       const f = t => t.replace('{no}', o.no).replace('{amt}', money(o.total)).replace('{why}', o.why).trim(), b = m[1]
-      await webpush.sendNotification(x.sub, JSON.stringify({ t: `${s.n}: ${f(await word(x.lang, m[0]))}`, b: o.why && o.status === 'rejected' ? o.why : f(await word(x.lang, b)), u: `${SITE}/o/${o.id}` }), { TTL: 86400, urgency: 'high', timeout: 15000, vapidDetails: { subject: SITE || 'https://localhost', publicKey: k.publicKey, privateKey: k.privateKey } }).catch(async e => { if (e.statusCode === 404 || e.statusCode === 410) await Q('delete from kirana_app.buyer_push where endpoint=$1', [x.endpoint]); else console.error('buyer push', e.statusCode ?? e.message) })
+      await webpush.sendNotification(x.sub, JSON.stringify({ t: `${s.n}: ${f(await word(x.lang, m[0]))}`, b: o.why && o.status === 'rejected' ? o.why : f(await word(x.lang, b)), u: `${LINK}/o/${o.id}` }), { TTL: 86400, urgency: 'high', timeout: 15000, vapidDetails: { subject: SITE || 'https://localhost', publicKey: k.publicKey, privateKey: k.privateKey } }).catch(async e => { if (e.statusCode === 404 || e.statusCode === 410) await Q('delete from kirana_app.buyer_push where endpoint=$1', [x.endpoint]); else console.error('buyer push', e.statusCode ?? e.message) })
     }))
   }
   let on = false; const startRing = () => { if (on) return; on = true; keys().catch(e => console.error('vapid', e.message)); const go = () => ring().catch(e => console.error('ring', e.message)); go(); setInterval(go, 60000).unref() }
 
-  const out = o => ({ id: o.id, no: o.no, rev: +o.rev, at: +o.at, name: o.name, ph: o.ph, ad: o.ad, pin: o.pin, mode: o.mode, slot: o.slot, pay: o.pay, items: o.items, sub: +o.sub, ship: +o.ship, total: +o.total, note: o.note, lang: o.lang, status: o.status, why: o.why, paid: o.paid, how: o.pay_how, ref: o.pay_ref, dev: o.dev, proof: +o.proof, url: SITE ? `${SITE}/o/${o.id}` : '' })
+  const out = o => ({ id: o.id, no: o.no, rev: +o.rev, at: +o.at, name: o.name, ph: o.ph, ad: o.ad, pin: o.pin, mode: o.mode, slot: o.slot, pay: o.pay, items: o.items, sub: +o.sub, ship: +o.ship, total: +o.total, note: o.note, lang: o.lang, status: o.status, why: o.why, paid: o.paid, how: o.pay_how, ref: o.pay_ref, dev: o.dev, proof: +o.proof, url: LINK ? `${LINK}/o/${o.id}` : '' })
   const NEXT = { new: ['accepted', 'rejected'], accepted: ['packed', 'out', 'done', 'cancelled'], packed: ['out', 'done', 'cancelled'], out: ['done', 'cancelled'] }
   const pic = b => { const x = Buffer.from(String(b.data ?? ''), 'base64'), h = x.subarray(0, 12).toString('latin1'), type = h.startsWith('\xff\xd8') ? 'image/jpeg' : h.startsWith('RIFF') && h.endsWith('WEBP') ? 'image/webp' : h.startsWith('\x89PNG') ? 'image/png' : ''; need(type && x.length < 4e5, 'फ़ोटो सही नहीं है'); return { x, type } }
   /** कर्मचारी के फ़ोन पर वही चले जो उसके रोल में है। d.p न हो तो मालिक का डिवाइस है। */
@@ -141,8 +143,8 @@ export function online({ Q, tx, Err, txt, device, limit }) {
         return (await q('update kirana_app.orders set status=$2, why=$3, items=$4, sub=$5, total=$6, dev=case when $2=$7 then $8::int else dev end, paid=paid or $9, paid_at=case when $9 then now() else paid_at end, pay_how=case when $9 then $10 else pay_how end where id=$1 returning *', [o.id, to, txt(b.why, 200), JSON.stringify(items), sub, total, 'done', d.no, cash, 'नकद']))[0]
       })
       if (!['paid', 'unpaid'].includes(to)) tellBuyer(o).catch(e => console.error('buyer push', e.message))
-      if (to === 'done') { const [s] = await Q('select n from kirana_app.shops where id=$1', [d.shop]); return { order: out(o), sent: await quiet(waSend(o.ph, 'kirana_order_delivered', [s.n, o.no, `${SITE}/o/${o.id}`])) } }
-      let sent = false; if (to === 'accepted') { const [s] = await Q('select n from kirana_app.shops where id=$1', [d.shop]); sent = await quiet(waSend(o.ph, 'kirana_order_accepted', [s.n, o.no, money(o.total), `${SITE}/o/${o.id}`])) }
+      if (to === 'done') { const [s] = await Q('select n from kirana_app.shops where id=$1', [d.shop]); return { order: out(o), sent: await quiet(waSend(o.ph, 'kirana_order_delivered', [s.n, o.no, `${LINK}/o/${o.id}`])) } }
+      let sent = false; if (to === 'accepted') { const [s] = await Q('select n from kirana_app.shops where id=$1', [d.shop]); sent = await quiet(waSend(o.ph, 'kirana_order_accepted', [s.n, o.no, money(o.total), `${LINK}/o/${o.id}`])) }
       return { order: out(o), sent }
     },
     async push(b, req) {

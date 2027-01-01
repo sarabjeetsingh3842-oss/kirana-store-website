@@ -11,7 +11,8 @@ async function api(p, b = {}) {
 const MON = ['जन', 'फ़र', 'मार्च', 'अप्रै', 'मई', 'जून', 'जुल', 'अग', 'सितं', 'अक्टू', 'नवं', 'दिसं'], when = t => { const d = new Date(t); return d.toDateString() === new Date().toDateString() ? 'आज ' + d.toTimeString().slice(0, 5) : d.getDate() + ' ' + MON[d.getMonth()] }
 const phOf = s => { let d = s.replace(/[०-९]/g, c => c.charCodeAt(0) - 0x966).replace(/\D/g, ''); if (d.length === 12 && d.startsWith('91')) d = d.slice(2); return d.length === 11 && d[0] === '0' ? d.slice(1) : d }
 const waSt = v => { const p = phOf(v); return !p ? ['', 'नंबर डालें'] : /^[6-9]\d{9}$/.test(p) ? ['ok', WA + 'नंबर सही लिखा है'] : !/^[6-9]/.test(p) || p.length > 10 ? ['no', 'नंबर सही नहीं है'] : ['', 10 - p.length + ' अंक बाकी'] }
-const link = s => location.origin + '/s/' + s.link
+let appAt = ''
+const link = s => (appAt || location.origin) + '/s/' + s.link
 const msg = s => `नमस्ते जी,\n${s.n} का किराना ऐप तैयार है।\n\n${s.pw || !s.open ? 'यह लिंक दबाएँ और अपना पासवर्ड बनाएँ' : 'अपना ऐप खोलने के लिए यह लिंक दबाएँ'}:\n${link(s)}\n\nमोबाइल और लैपटॉप, दोनों पर यही लिंक चलेगा।\nयह लिंक सिर्फ़ आपकी दुकान का है, किसी और को न भेजें।${s.url ? `\n\nयह आपकी वेबसाइट है, इसे अपने ग्राहकों को भेजें:\n${s.url}` : ''}${me.n || me.firm ? `\n\n${[me.n, me.firm, me.ph].filter(Boolean).join('\n')}` : ''}`
 const waUrl = s => `https://wa.me/91${s.ph}?text=${encodeURIComponent(msg(s))}`
 /** फॉर्म भेजना: बटन एक ही बार दबे, गलती वहीं दिखे */
@@ -100,7 +101,7 @@ function settings() {
   }, domain])
 }
 async function main() {
-  [{ shops }, me] = await Promise.all([api('list'), api('me')])
+  [{ shops, app: appAt }, me] = await Promise.all([api('list'), api('me')])
   root.innerHTML = `<header><h1>किराना एडमिन</h1>${langSel('lg')}<button type="button" class="sm" id="st">सेटिंग</button><button type="button" class="sm" id="out">लॉगआउट</button></header><main><div class="col"><section id="me" class="me"></section><section><form id="add"><h2>नई दुकान जोड़ें</h2>${FIELDS()}<p class="er" role="alert"></p><button class="pri xl" type="submit">अकाउंट बनाएँ</button></form></section></div><section><div class="hd"><h2 id="cnt"></h2><input type="search" id="q" placeholder="नाम या नंबर से खोजें" aria-label="दुकान खोजें"></div><div id="list"></div></section></main>`
   mine(); const f = $('#add'); wire(f); let same = ''
   run(f, async v => { try { const { shop } = await api('add', { ...v, ok: same === v.ph }); same = ''; f.reset(); f.ph.dispatchEvent(new Event('input')); put(shop); share(shop, true) } catch (x) { if (x.dup) { same = v.ph; throw new Error(x.message + ' इसी नंबर पर दूसरी दुकान बनानी है तो फिर से दबाएँ।') } throw x } })

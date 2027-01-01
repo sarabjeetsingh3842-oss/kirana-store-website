@@ -43,5 +43,8 @@ One Postgres, schema `kirana_app`, created by `kirana-app/schema.sql`. Both serv
 ## Staff and roles
 Only the app uses these: `staff_links` (one link per staff member), `devices.staff`, and `shop.roles` / `shop.staff` inside the shop record. Roles never change what the website shows. The website should leave them as they are.
 
+## Links people open
+Shop site, order and app links sent to people use LINK_SITE and LINK_APP (addresses that wake a sleeping server first). Without them SITE_URL and the app's own address are used. Server calls, callbacks and sign-in keep SITE_URL and APP_URL.
+
 ## Env
 `SITE_URL`, `APP_URL`, `PAY_KEY` (Render env group, generated) on both services.

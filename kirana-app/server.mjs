@@ -8,7 +8,7 @@ import { promisify } from 'node:util'
 import { brotliCompress, constants } from 'node:zlib'
 import pg from 'pg'
 import { patch, synced } from './sync.mjs'
-import { online, SITE } from './online.mjs'
+import { online, SITE, LINK_APP } from './online.mjs'
 import { okOp, permsOf, tidy, view as seen, seesCost } from './roles.mjs'
 
 const URL_ = process.env.DATABASE_URL, SETUP = process.env.ADMIN_SETUP ?? '', PORT = +(process.env.PORT ?? 3000), PUB = join(import.meta.dirname, 'public'), ADM = join(import.meta.dirname, 'admin')
@@ -71,7 +71,7 @@ const ADMIN_IN = {
     const [c] = await Q(`select v from kirana_app.conf where k='me'`); let e = {}; try { e = JSON.parse(process.env.ADMIN_ME || '{}') } catch { console.error('ADMIN_ME सही JSON नहीं है') }
     const v = c?.v ?? e; return { firm: txt(v.firm, 80), n: txt(v.n, 60), ph: String(v.ph ?? '').replace(/\D/g, '').slice(-10), em: txt(v.em, 100), ad: txt(v.ad, 300), gs: txt(v.gs, 20) }
   },
-  async list() { const b = await base(); return { shops: (await Q(LIST + ' order by s.at desc')).map(s => view(s, b)) } },
+  async list() { const b = await base(); return { app: LINK_APP, shops: (await Q(LIST + ' order by s.at desc')).map(s => view(s, b)) } },
   async add(b) { const f = form(b); if (!b.ok) { const [d] = await Q('select n from kirana_app.shops where ph=$1 limit 1', [f.ph]); if (d) throw new Err(409, `यह नंबर पहले से "${d.n}" का है।`, { dup: true }) } const id = 's' + rnd(9); await tx(async q => { await q('insert into kirana_app.shops(id,n,ph,ad,gs,link) values($1,$2,$3,$4,$5,$6)', [id, f.n, f.ph, f.ad, f.gs, newLink()]); await giveSlug(q, id, f.n) }); await fixDesign(); return { shop: await one(id) } },
   async edit(b) { const f = form(b); await Q('update kirana_app.shops set n=$2,ph=$3,ad=$4,gs=$5 where id=$1', [String(b.id), f.n, f.ph, f.ad, f.gs]); return { shop: await one(b.id) } },
   async sent(b) { await Q('update kirana_app.shops set sent=now() where id=$1', [String(b.id)]); return { shop: await one(b.id) } },
@@ -145,7 +145,7 @@ const SHOP = {
     return tx(async q => {
       await q('select 1 from kirana_app.shops where id=$1 for update', [d.shop]); const [m] = await q(`select 1 from kirana_app.recs where shop=$1 and s='T' and id=$2 and d is not null`, [d.shop, id]); if (!m) throw new Err(404, 'यह कर्मचारी अभी ऑनलाइन सेव नहीं हुआ। इंटरनेट देखकर फिर कोशिश करें।')
       if (b.fresh) { await q('delete from kirana_app.staff_links where shop=$1 and staff=$2', [d.shop, id]); await q('update kirana_app.devices set off=true where shop=$1 and staff=$2', [d.shop, id]) }
-      let [l] = await q('select tok from kirana_app.staff_links where shop=$1 and staff=$2', [d.shop, id]); if (!l) [l] = await q('insert into kirana_app.staff_links(tok,shop,staff) values($1,$2,$3) returning tok', [newLink(), d.shop, id]); return { link: l.tok }
+      let [l] = await q('select tok from kirana_app.staff_links where shop=$1 and staff=$2', [d.shop, id]); if (!l) [l] = await q('insert into kirana_app.staff_links(tok,shop,staff) values($1,$2,$3) returning tok', [newLink(), d.shop, id]); return { link: l.tok, app: LINK_APP }
     })
   },
   /** पहले इस डिवाइस के काम लगाओ, फिर जो इसने अभी नहीं देखा वह लौटाओ */
@@ -164,7 +164,7 @@ const SHOP = {
       const mine = P ? [] : ch.filter(o => o.s === 'M' && o.id === 'shop' && o.k === 'p' && o.set); if (mine.length) { const x = Object.assign({}, ...mine.map(o => o.set)), ok = { n: v => typeof v === 'string' && v.trim(), ph: v => /^[6-9]\d{9}$/.test(v), ad: v => typeof v === 'string', gs: v => typeof v === 'string' }; for (const k of Object.keys(ok)) if (Object.hasOwn(x, k) && ok[k](x[k])) s[k] = txt(x[k], { n: 80, ph: 10, ad: 200, gs: 15 }[k]); await q('update kirana_app.shops set n=$2, ph=$3, ad=$4, gs=$5 where id=$1', [s.id, s.n, s.ph, s.ad, s.gs]) }
       await q('update kirana_app.devices set last=$2, seen=now() where tok=$1', [d.tok, last]); await q('update kirana_app.shops set seq=$2, seen=now() where id=$1', [s.id, String(seq)])
       const reset = !!P && b.pv !== pv, from = !reset && Number.isSafeInteger(b.cur) && b.cur >= 0 ? b.cur : 0, recs = await q('select s, id, d, seq from kirana_app.recs where shop=$1 and seq > $2 order by seq limit $3', [s.id, from, PAGE])
-      return { last, cur: recs.length ? +recs.at(-1).seq : Math.max(from, Number(seq)), more: recs.length === PAGE, shop: info(s), prof: !!(s.web?.hours || s.web?.about || s.web?.tag), site: SITE, slug: s.slug, url: siteOf(s.slug, await base()), recs: P ? recs.flatMap(r => { if (!r.d) return [[r.s, r.id, null]]; const d = seen(P, r.s, r.d, me.id, d0.no); return d ? [[r.s, r.id, d]] : [] }) : recs.map(r => [r.s, r.id, r.d]), active: s.active, ...(P ? { pv, reset, prof: true } : {}), ...(!P && b.pinv !== s.pinv ? { pin: s.pin, pinv: s.pinv } : {}) }
+      return { last, cur: recs.length ? +recs.at(-1).seq : Math.max(from, Number(seq)), more: recs.length === PAGE, shop: info(s), prof: !!(s.web?.hours || s.web?.about || s.web?.tag), site: SITE, app: LINK_APP, slug: s.slug, url: siteOf(s.slug, await base()), recs: P ? recs.flatMap(r => { if (!r.d) return [[r.s, r.id, null]]; const d = seen(P, r.s, r.d, me.id, d0.no); return d ? [[r.s, r.id, d]] : [] }) : recs.map(r => [r.s, r.id, r.d]), active: s.active, ...(P ? { pv, reset, prof: true } : {}), ...(!P && b.pinv !== s.pinv ? { pin: s.pin, pinv: s.pinv } : {}) }
     })
   },
 }
