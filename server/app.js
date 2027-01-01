@@ -93,6 +93,11 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
     next()
   })
   api.use(express.json({ limit: '100kb' }))
+  // खुली हुई वेबसाइट इसी से जानती है कि सॉफ्टवेयर में कुछ बदला: छोटा जवाब, पूरी सूची नहीं
+  api.get('/ver', async (req, res) => {
+    const s = req.shop, [[o], [f], [p]] = await Promise.all([q('select max(rev) as r from kirana_app.orders where shop=$1', [s.id]), q('select count(*) as n, sum(v) as v from kirana_app.photos where shop=$1', [s.id]), q('select kind,cfg from kirana_app.pay where shop=$1', [s.id])])
+    res.set('Cache-Control', 'no-store').json({ v: sha(JSON.stringify([s.seq, s.n, s.ph, s.ad, s.gs, s.active, s.slug, s.web, o, f, p])).slice(0, 16) })
+  })
   api.get('/shop', async (req, res) => { const [s, ps, c] = await Promise.all([load(req), goods(req.shop), who(req)]); res.json({ shop: s, cats: CATS, products: ps.map(pub), me: me(c) }) })
   api.post('/claim', async (req, res) => { await claim(await mine(req), req.body.orders); res.json({ ok: true }) })
   api.post('/logout', async (req, res) => { const t = cookie(req, ck(req.shop)); if (t) await q('delete from sessions where token=$1', [sha(t)]); res.clearCookie(ck(req.shop), { path: '/' }); res.json({ ok: true }) })
@@ -177,11 +182,17 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
 
   // ---------- पेज ----------
   const bySlug = async k => (await q('select s.* from kirana_app.slugs g join kirana_app.shops s on s.id=g.shop where g.slug=$1', [k]))[0]
-  // दुकान न मिले या मिट गई हो: एरर नहीं, साफ़ पेज। दुकानों की सूची यहाँ कभी नहीं दिखती।
-  const lost = (req, res, code = 404) => {
+  // दुकान न मिले या मिट गई हो: एरर नहीं, साफ़ पेज। बंद दुकान के पेज पर दूसरी दुकानें नहीं दिखतीं।
+  const lost = (req, res, code = 404, L = []) => {
     if (/^\/api(\/|$)/.test(req.url)) throw new Bad('e_noshop', 404)
-    const [a, b] = code === 200 ? ['अपनी दुकान का लिंक खोलें', 'हर किराना दुकान की अपनी वेबसाइट है। दुकान ने WhatsApp पर जो लिंक भेजा है, उसे दबाएँ।'] : ['यह दुकान अभी बंद है', 'दुकान बंद हो गई है या लिंक अधूरा है। दुकानदार से नया लिंक माँगें।']
-    res.status(code).set('Cache-Control', 'no-cache').type('html').send(`<!doctype html><html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${a}</title><style>@font-face{font-family:K;src:url(/fonts/khand-devanagari-700-normal.woff2)}body{margin:0;min-height:100svh;display:flex;align-items:flex-end;background:#04151a url(/film/sd/000.webp) 50% 0/cover;color:#fff;font:19px/1.55 Mukta,"Noto Sans Devanagari",sans-serif}main{width:100%;padding:34vh 24px 9vh;text-align:center;background:linear-gradient(#04151a00,#04151ae6 46%,#04151a)}h1{font:700 clamp(42px,9vw,84px)/1.05 K,Mukta,sans-serif;margin:0 0 12px}p{max-width:32em;margin:auto}</style><main><h1>${a}</h1><p>${b}</p></main></html>`)
+    const [a, b] = L.length ? ['अपनी दुकान चुनें', 'जिस दुकान से सामान मँगाना है, उसका नाम दबाएँ।'] : code === 200 ? ['अपनी दुकान का लिंक खोलें', 'हर किराना दुकान की अपनी वेबसाइट है। दुकान ने WhatsApp पर जो लिंक भेजा है, उसे दबाएँ।'] : ['यह दुकान अभी बंद है', 'दुकान बंद हो गई है या लिंक अधूरा है। दुकानदार से नया लिंक माँगें।']
+    res.status(code).set('Cache-Control', 'no-cache').type('html').send(`<!doctype html><html lang="hi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${a}</title><style>@font-face{font-family:K;src:url(/fonts/khand-devanagari-700-normal.woff2)}body{margin:0;min-height:100svh;display:flex;align-items:flex-end;background:#04151a url(/film/sd/000.webp) 50% 0/cover;color:#fff;font:19px/1.55 Mukta,"Noto Sans Devanagari",sans-serif}main{width:100%;padding:34vh 24px 9vh;text-align:center;background:linear-gradient(#04151a00,#04151ae6 46%,#04151a)}h1{font:700 clamp(42px,9vw,84px)/1.05 K,Mukta,sans-serif;margin:0 0 12px}p{max-width:32em;margin:auto}nav{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:22px auto 0;max-width:900px}a{background:#d3202a;color:#fff;text-decoration:none;font-weight:600;border-radius:99px;padding:10px 24px}a:hover,a:focus-visible{background:#fff;color:#04151a}</style><main><h1>${a}</h1><p>${b}</p>${L.length ? `<nav>${L.map(s => `<a href="/d/${h(s.slug)}/">${h(s.n)}</a>`).join('')}</nav>` : ''}</main></html>`)
+  }
+  // मुख्य पता: एक ही दुकान हो तो सीधे वहीं, कई हों तो उनके नाम
+  const front = async (req, res) => {
+    const L = await q("select n,slug from kirana_app.shops where active and slug is not null and coalesce(web->>'off','')<>'true' order by n limit 500")
+    if (L.length === 1) return res.set('Cache-Control', 'no-store').redirect(302, `/d/${L[0].slug}/`)
+    lost(req, res, 200, L)
   }
   const h = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), shell = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8')
   const S = express.Router(), FONT = { haveli: 'rozha-one-devanagari-400-normal', bagh: 'baloo-2-devanagari-700-normal', neel: 'teko-devanagari-700-normal', kesar: 'yatra-one-devanagari-400-normal', gulab: 'laila-devanagari-700-normal', sona: 'tiro-devanagari-hindi-devanagari-400-normal', chandni: 'rajdhani-devanagari-700-normal' }
@@ -249,7 +260,7 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
     if (req.method === 'GET' && s.slug && s.slug !== req.params.slug && !req.url.startsWith('/api/')) return res.redirect(302, `/d/${s.slug}${req.url}`)
     req.shop = s; req.base = '/d/' + req.params.slug; next()
   }, S)
-  app.use(async (req, res, next) => { const [s] = await q("select * from kirana_app.shops where id='main'"); if (!s) return lost(req, res, req.path === '/' ? 200 : 404); req.shop = s; req.base = ''; next() }, S)
+  app.use(async (req, res, next) => { const [s] = await q("select * from kirana_app.shops where id='main'"); if (!s) return req.path === '/' && req.method === 'GET' ? front(req, res) : lost(req, res); req.shop = s; req.base = ''; next() }, S)
 
   app.use((e, req, res, next) => {
     const code = e instanceof Bad ? e.code : e.status >= 400 && e.status < 500 ? e.status : 500

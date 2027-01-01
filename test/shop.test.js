@@ -155,6 +155,11 @@ test('सारी दुकानें मिटने के बाद: स�
   assert.equal(await seed(d), null); assert.equal((await d.q('select 1 from kirana_app.shops')).length, 0)
   const s = createApp({ db: d, fetch: fake }).listen(0); await new Promise(r => s.on('listening', r)); const u = `http://127.0.0.1:${s.address().port}`
   for (const [p, code, want] of [['/', 200, 'अपनी दुकान का लिंक'], ['/health', 200, 'ok'], ['/d/om-guru', 404, 'दुकान अभी बंद'], ['/d/om-guru/o/x', 404, 'दुकान अभी बंद'], ['/o/x', 404, 'दुकान अभी बंद'], ['/cart', 404, 'दुकान अभी बंद'], ['/api/shop', 404, 'e_noshop'], ['/d/om-guru/api/shop', 404, 'e_noshop'], ['/sitemap.xml', 200, '<loc>']]) { const r = await fetch(u + p), x = await r.text(); assert.equal(r.status, code, p); assert.ok(x.includes(want), p) }
+  // नई दुकानें जुड़ते ही मुख्य पता काम का हो जाता है, और हर बदलाव की खबर मिलती है
+  const add = async (i, n) => { await d.q("insert into kirana_app.shops(id,n,ph,link,slug) values($1,$2,'9811100033',$1,$1)", [i, n]); await d.q('insert into kirana_app.slugs values($1,$1)', [i]) }
+  await add('kavya', 'काव्य <स्टोर>'); let r = await fetch(u + '/', { redirect: 'manual' }); assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/d/kavya/')
+  const ver = async () => (await (await fetch(u + '/d/kavya/api/ver')).json()).v, v1 = await ver(); assert.equal(await ver(), v1); await d.q("update kirana_app.shops set seq=seq+1 where id='kavya'"); assert.notEqual(await ver(), v1)
+  await add('amit', 'अमित'); r = await (await fetch(u + '/')).text(); assert.ok(r.includes('/d/kavya/') && r.includes('/d/amit/') && !r.includes('<स्टोर>')); assert.ok(!(await (await fetch(u + '/d/nahi')).text()).includes('/d/amit/'))
   s.closeAllConnections(); s.close(); await d.close()
 })
 test('CSV पढ़ना', () => assert.deepEqual(csv.parse('\uFEFFname;price\r\n"आटा; 5 किलो";265\r\n'), [{ name: 'आटा; 5 किलो', price: '265' }]))

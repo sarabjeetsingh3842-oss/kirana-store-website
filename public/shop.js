@@ -40,7 +40,7 @@ const url = p => u('/p/' + encodeURIComponent(p.id)), cat = c => '/c/' + encodeU
 const card = p => `<article class="cd${p.left <= 0 ? ' no' : ''}" style="--c:${CC[p.cat]}"><a href="${url(p)}"><div class="pic">${art(p)}${off(p) >= 5 ? `<em class="of">${t('off', { n: off(p) })}</em>` : ''}</div><h3>${nm(p)}</h3></a><div class="cf"><p class="pr"><b>${money(p.price)}</b>${p.loose ? `<span>/${esc(un(p.unit))}</span>` : ''}${off(p) ? `<s>${money(p.mrp)}</s>` : ''}</p>${stepper(p)}</div></article>`
 const mini = p => `<div class="mi"><a href="${url(p)}" aria-label="${nm(p)}">${art(p)}</a><div><b>${nm(p)}</b><span>${money(p.price)}${p.loose ? '/' + esc(un(p.unit)) : ''}</span></div>${stepper(p)}</div>`
 const pg = (L, key) => pager(L, key, card, { next: t('next'), prev: t('prev') })
-const inCat = c => { const L = P.filter(p => p.cat === c), ok = L.filter(p => p.left > 0); return [L, [...ok.filter(p => p.featured), ...ok.filter(p => p.img || shot(p)), ...ok, ...L].filter((p, i, a) => a.indexOf(p) === i)] }
+const inCat = c => { const L = P.filter(p => p.cat === c), ok = L.filter(p => p.left > 0); return [L, [...new Set([...ok.filter(p => p.featured), ...ok.filter(p => p.img || shot(p)), ...ok, ...L])]] }
 // शेल्फ़ की सूची: लैपटॉप पर किनारे, फ़ोन पर ऊपर
 const rail = on => `<nav class="rl" aria-label="${t('items')}">${CATS.map(c => { const [L, f] = inCat(c); return link(cat(c), '', `<i aria-hidden="true">${f[0] ? art(f[0]) : ''}</i><span>${esc(cn(c))}<small>${L.length}</small></span>`, `style="--c:${CC[c]}" ${c === on ? 'aria-current="page"' : ''}`) }).join('')}</nav>`
 const fee = () => S.freeAbove ? t('free_above', { m: money(S.freeAbove) }) : S.deliveryFee ? t('fee_is', { m: money(S.deliveryFee) }) : t('is_free')
@@ -76,7 +76,7 @@ const waShop = (msg, text, c = 'g') => S.whatsapp ? `<a class="btn ${c}" target=
 
 let tab = ''
 const deals = () => P.filter(p => p.left > 0 && off(p) >= 10).sort((a, b) => off(b) - off(a)).slice(0, 24)
-const daily = () => { const ok = P.filter(p => p.left > 0); return [...ok.filter(p => p.featured), ...ok.filter(p => p.img || shot(p)), ...ok].filter((p, i, a) => a.indexOf(p) === i).slice(0, Math.max(matchMedia('(max-width:760px)').matches ? 12 : 24, ok.filter(p => p.featured).length)) }
+const daily = () => { const ok = P.filter(p => p.left > 0); return [...new Set([...ok.filter(p => p.featured), ...ok.filter(p => p.img || shot(p)), ...(ok.length ? ok : P)])].slice(0, Math.max(matchMedia('(max-width:760px)').matches ? 12 : 24, ok.filter(p => p.featured).length)) }
 const tabs = () => [['day', t('daily')], ...(deals().length ? [['deal', t('deals')]] : []), ...CATS.filter(c => P.some(p => p.cat === c)).map(c => [c, cn(c)])]
 function showTab(k) {
   const box = $('#bp'); if (!box) return; if (k) { tab = k; reset('tab') }
@@ -194,7 +194,7 @@ async function go(top = true) {
   if (p === '/account' && ME) account()
   coSum(); bar(); turnPages(); document.querySelectorAll('input[type=tel]').forEach(waCheck); over()
   if (p === '/search' && !qs && top) si?.focus({ preventScroll: true })
-  scrollTo(0, keep); where = location.pathname + location.search
+  scrollTo(0, keep); where = location.pathname + location.search; fresh()
 }
 const nav = p => { history.pushState(null, '', u(p)); go() }
 addEventListener('popstate', () => { if (location.pathname + location.search !== where) go() })
@@ -267,6 +267,25 @@ async function poll(now) {
 }
 setInterval(poll, 2000); document.addEventListener('visibilitychange', () => document.hidden || poll(true)); addEventListener('pageshow', e => e.persisted && poll(true))
 
+// सॉफ्टवेयर में भाव, स्टॉक, फ़ोटो या दुकान की जानकारी बदले तो खुली वेबसाइट भी अपने आप बदल जाए।
+// पेज सामने हो और ग्राहक कुछ कर रहा हो तभी पूछते हैं, ताकि पड़ा हुआ टैब सर्वर को जगाए न रखे।
+let ver = '', asking = false, asked = Date.now(), used = Date.now()
+for (const e of ['pointermove', 'pointerdown', 'keydown', 'scroll']) addEventListener(e, () => { used = Date.now() }, { passive: true })
+async function fresh(now) {
+  if (STATIC || !S || asking || document.hidden || (!now && Date.now() - asked < 12e3) || /[?&]design=/.test(location.search)) return
+  asking = true; asked = Date.now()
+  try {
+    const { v } = await call('/ver'); if (v === ver) return; const old = ver; ver = v; if (!old) return
+    const s0 = JSON.stringify(S), p0 = JSON.stringify(P), look = S.design + S.color; await load(); const shopNew = JSON.stringify(S) !== s0; if (!shopNew && JSON.stringify(P) === p0) return
+    const p = location.pathname.slice(BASE.length) || '/', typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)
+    if (S.design + S.color !== look && !typing && p !== '/checkout') return location.reload()
+    if (shopNew && !typing) frame(); bar(); count()
+    if (p === '/checkout') coSum(); else if (/^\/(o\/|account)/.test(p) || typing) return; else if (p === '/' && !shopNew && $('#bp') && P.length) { reset('tab'); showTab() } else go(false)
+  } catch {} finally { asking = false }
+}
+setInterval(() => Date.now() - used < 180e3 && Date.now() - asked > 29e3 && fresh(), 5000)
+document.addEventListener('visibilitychange', () => { used = Date.now(); fresh(Date.now() - asked > 3000) }); addEventListener('focus', () => fresh(Date.now() - asked > 3000)); addEventListener('pageshow', e => e.persisted && fresh(true))
+
 motion()
 new ResizeObserver(([x]) => document.documentElement.style.setProperty('--hd', x.borderBoxSize[0].blockSize + 'px')).observe($('#hd'))
 let scrolled = null
@@ -277,5 +296,5 @@ try {
   const l = setLang(first || 'hi'); l.catch(() => {}); await load(); await l
   if (!first && S.lang !== 'hi' && LANGS[S.lang]) await setLang(S.lang)
   const had = store(K('kirana-orders')) || []; if (ME && had.length && store(K('kirana-claim')) !== had[0]) { await call('/claim', { orders: had }).catch(() => {}); store(K('kirana-claim'), had[0]) }
-  frame(); await go()
+  frame(); await go(); fresh(true)
 } catch (e) { main.innerHTML = `<div class="em"><h1>${has('not_open') ? t('not_open') : 'दुकान अभी नहीं खुली'}</h1><p>${esc(e.message)}</p><button class="btn k" id="rt">${has('retry') ? t('retry') : 'फिर कोशिश करें'}</button></div>`; $('#rt').addEventListener('click', () => location.reload()) }

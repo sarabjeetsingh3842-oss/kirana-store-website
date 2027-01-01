@@ -174,3 +174,4 @@ html:not(.dv) .tk li{overflow-wrap:anywhere}
 .bag .ln{flex:none}.bag .sm{position:sticky;bottom:var(--bn);z-index:5;box-shadow:0 -12px 24px -14px #0006}:is(.bag,.co) .sm{padding:9px 14px 10px;gap:5px}:is(.bag,.co) .sm dl{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 7px;font-size:14px}:is(.bag,.co) .sm dd:not(.t){margin-inline-end:9px}:is(.bag,.co) .sm dl .t{border:0;margin:0;padding:0;font-size:20px}:is(.bag,.co) .sm dd.t{margin-inline-start:auto}.sm .btn.y{min-height:48px}}
 @media(max-width:760px){.rl:is(:lang(ta),:lang(ml),:lang(mni)){grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.walk i{grid-template:minmax(0,1fr)/minmax(0,1fr);flex:none;min-height:0}.walk i>*{min-height:0;max-height:26px}.walk i>.ic{width:20px;height:20px}.walk .ps i,.walk .ps{line-height:1}}
+.mr{display:block;height:1px}
