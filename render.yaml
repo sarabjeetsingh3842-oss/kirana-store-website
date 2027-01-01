@@ -6,6 +6,17 @@ databases:
     region: singapore
     ipAllowList: [] # सिर्फ़ Render के अंदर से खुले
 
+# दोनों सर्वर की साझा चाबी। इससे पेमेंट गेटवे की चाबी बंद करके रखी जाती है। इसे बदलें नहीं।
+envVarGroups:
+  - name: kirana-shared
+    envVars:
+      - key: PAY_KEY
+        generateValue: true
+      - key: SITE_URL
+        value: https://kirana-store-website-as38.onrender.com
+      - key: APP_URL
+        value: https://kirana-app-fk0k.onrender.com
+
 services:
   - type: web
     name: kirana-store-website
@@ -19,6 +30,7 @@ services:
       ignoredPaths:
         - kirana-app/**
     envVars:
+      - fromGroup: kirana-shared
       - key: NODE_VERSION
         value: "22"
       - key: DATABASE_URL
@@ -39,6 +51,7 @@ services:
     startCommand: node server.mjs
     healthCheckPath: /healthz
     envVars:
+      - fromGroup: kirana-shared
       - key: NODE_VERSION
         value: "22"
       - key: DATABASE_URL
