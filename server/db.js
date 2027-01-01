@@ -1,5 +1,5 @@
 // डेटाबेस। DATABASE_URL हो तो असली Postgres (Render), वरना कंप्यूटर पर data/local/db फ़ोल्डर में।
-// दुकानें, सामान और ऑर्डर kirana_app में हैं, जिसे सॉफ्टवेयर भी चलाता है। यहाँ की तीन टेबल सिर्फ़ वेबसाइट की हैं।
+// दुकानें, सामान और ऑर्डर kirana_app में हैं, जिसे सॉफ्टवेयर भी चलाता है। यहाँ की टेबल सिर्फ़ वेबसाइट की हैं।
 import path from 'node:path'
 import fs from 'node:fs'
 
@@ -10,7 +10,13 @@ create table if not exists customers(
   created timestamptz not null default now());
 alter table customers add column if not exists shop text not null default 'main';
 alter table customers drop constraint if exists customers_mobile_key;
-create unique index if not exists customers_shop_mobile on customers(shop, mobile);
+-- ग्राहक Gmail से आता है। मोबाइल नंबर पहले ऑर्डर पर भरता है।
+alter table customers add column if not exists sub text;
+alter table customers add column if not exists email text not null default '';
+alter table customers alter column mobile set default '';
+drop index if exists customers_shop_mobile;
+create unique index if not exists customers_shop_sub on customers(shop, sub);
+create table if not exists tickets(t text primary key, shop text not null, who jsonb not null, nonce text not null, next text not null, expires timestamptz not null);
 create table if not exists sessions(token text primary key, kind text not null, customer_id int references customers(id) on delete cascade, expires timestamptz not null);
 create table if not exists buyer_orders(id text primary key, customer_id int not null references customers(id) on delete cascade);
 create index if not exists buyer_orders_c on buyer_orders(customer_id);

@@ -25,4 +25,7 @@
 - होम पेज की 3D दुकान `public/film/` के फ़्रेम से चलती है (`d` लैपटॉप, `p` मोबाइल), और सामान की 3D फ़ोटो `public/shots/` में हैं। दुकानदार की चढ़ाई फ़ोटो इनकी जगह दिखती है।
 - `npm run static` से `dist/` में बिना सर्वर वाली एक दुकान बनती है, जिसका ऑर्डर WhatsApp पर जाता है।
 
-फ़ॉन्ट: Khand और Mukta (SIL Open Font License)।
+- आठ डिज़ाइन `public/designs.js` और `public/store.css` में हैं। नई दुकान को एडमिन में जुड़ते ही अगला डिज़ाइन मिलता है, दुकानदार सॉफ्टवेयर से बदल सकता है। देखने के लिए: `/d/<नाम>?design=sona`।
+- ग्राहक का लॉगिन सिर्फ़ Google से है। एडमिन की सेटिंग में Client ID भरते ही चालू होता है, तब तक ग्राहक बिना लॉगिन ऑर्डर दे सकता है। Google में वापसी का पता: `SITE_URL/auth/google`।
+
+फ़ॉन्ट: Khand, Mukta, Rozha One, Baloo 2, Teko, Yatra One, Laila, Tiro Devanagari Hindi और Rajdhani (SIL Open Font License)।

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import crypto from 'node:crypto'
 process.env.PAY_KEY = 'test-key'
 const { openDb } = await import('../server/db.js'), { createApp } = await import('../server/app.js'), { seed } = await import('../server/seed.js'), { seal } = await import('../server/pay.js'), csv = await import('../server/csv.js')
 
@@ -21,7 +22,7 @@ const fake = async (u, o = {}) => {
 const srv = createApp({ db: D, appUrl: 'https://app.test', fetch: fake }).listen(0); await new Promise(r => srv.on('listening', r))
 const base = `http://127.0.0.1:${srv.address().port}`
 test.after(async () => { srv.closeAllConnections(); srv.close(); await D.close() })
-const client = (at = '') => { const jar = {}; return async (p, b, o = {}) => { const r = await fetch(base + at + p, { method: b ? 'POST' : 'GET', redirect: 'manual', ...o, headers: { ...(b ? { 'Content-Type': 'application/json' } : {}), cookie: Object.entries(jar).map(x => x.join('=')).join('; '), ...o.headers }, body: b && JSON.stringify(b) }); for (const s of r.headers.getSetCookie()) { const [k, v] = s.split(';')[0].split('='); jar[k] = v } const t = await r.text(); let j; try { j = JSON.parse(t) } catch { j = t } return { s: r.status, b: j, h: r.headers, jar } } }
+const client = (at = '', root = base) => { const jar = {}; return async (p, b, o = {}) => { const r = await fetch(root + at + p, { method: b ? 'POST' : 'GET', redirect: 'manual', ...o, headers: { ...(b ? { 'Content-Type': 'application/json' } : {}), cookie: Object.entries(jar).map(x => x.join('=')).join('; '), ...o.headers }, body: b && JSON.stringify(b) }); for (const s of r.headers.getSetCookie()) { const [k, v] = s.split(';')[0].split('='); jar[k] = v } const t = await r.text(); let j; try { j = JSON.parse(t) } catch { j = t } return { s: r.status, b: j, h: r.headers, jar } } }
 
 // दूसरी दुकान, जैसे सॉफ्टवेयर का एडमिन जोड़ता है
 await q("insert into kirana_app.shops(id,n,ph,ad,link,slug,web) values('s2','शर्मा किराना','9811100022','सदर बाज़ार','link2','sharma','{\"minOrder\":50,\"fee\":20}')")
@@ -82,15 +83,46 @@ test('UPI और अपना लिंक: दुकान हाथ से प
   await pay('upi', { vpa: 'dukan@okaxis', name: 'शर्मा' }); const o = await place(); await accept(o.id); const g = (await B('/api/orders/' + o.id)).b.order; assert.match(g.due.url, /^upi:\/\/pay\?pa=dukan%40okaxis.*am=100\.00/); assert.match((await B(`/api/orders/${o.id}/upi.svg`)).b, /<svg/)
   assert.equal((await B(`/api/orders/${o.id}/ref`, { ref: '12' })).s, 400); const r = (await B(`/api/orders/${o.id}/ref`, { ref: '4321 5678 9012' })).b.order; assert.equal(r.ref, '432156789012'); assert.equal(r.paid, false)
   await pay('link', { url: 'https://pages.test/pay?a={amount}&o={order}' }); assert.match((await B(`/api/orders/${o.id}/pay`, {})).b.url, /a=100\.00&o=\d+$/); await pay('link', { url: 'javascript:alert(1)' }); assert.equal((await B('/api/shop')).b.shop.online, false)
-  await q("delete from kirana_app.pay where shop='s2'"); await q("insert into kirana_app.pay values('','upi','{\"vpa\":\"admin@ybl\"}')"); assert.equal((await B('/api/shop')).b.shop.online, true); await q("insert into kirana_app.pay values('s2','off')"); assert.equal((await B('/api/shop')).b.shop.online, false); await q("delete from kirana_app.pay")
+  await q("delete from kirana_app.pay where shop='s2'"); await q("insert into kirana_app.pay values('','upi','{\"vpa\":\"admin@ybl\"}')"); assert.equal((await B('/api/shop')).b.shop.online, false, 'दुकान का पैसा किसी और के खाते में नहीं'); await q("delete from kirana_app.pay")
 })
-test('ग्राहक का खाता दुकान के हिसाब से अलग', async () => {
-  const g = client('/d/sharma'), o = (await g('/api/orders', { ...form, items: [{ id: 'm', q: 4 }] })).b.order
-  const u = await g('/api/join', { name: 'सीता', mobile: '9876543210', password: 'mera-pass', orders: [o.id] }); assert.equal(u.s, 200); assert.deepEqual((await g('/api/me')).b.orders.map(x => x.id), [o.id])
-  assert.equal((await g('/api/join', { name: 'x', mobile: '9876543210', password: 'mera-pass' })).s, 409); assert.equal((await A('/api/login', { mobile: '9876543210', password: 'mera-pass' })).s, 401)
-  const other = client(); await other('/api/join', { name: 'सीता', mobile: '9876543210', password: 'dusra-pass', orders: [o.id] }); assert.equal((await other('/api/me')).b.orders.length, 0)
-  const jar = Object.entries(u.jar).map(x => x.join('=')).join('; '); assert.equal((await fetch(base + '/api/me', { headers: { cookie: jar } })).status, 401, 'एक दुकान का लॉगिन दूसरी में नहीं चलता')
-  assert.equal((await g('/api/me', { name: 'सीता', old: 'galat', password: 'naya-pass' })).b.error, 'e_old'); assert.equal((await g('/api/logout', {})).s, 200); assert.equal((await g('/api/me')).s, 401)
+test('हर दुकान का डिज़ाइन और रंग सॉफ्टवेयर से', async () => {
+  const g = async c => (await c('/')).b.match(/<html[^>]*>/)[0]; assert.match(await g(A), /data-d="bazaar"/)
+  await q("update kirana_app.shops set web=web||'{\"design\":\"sona\",\"color\":\"1e7a3c\",\"tag\":\"घर जैसा भरोसा\"}' where id='s2'"); assert.match(await g(B), /data-d="sona".*1e7a3c/i); assert.equal((await B('/api/shop')).b.shop.tag, 'घर जैसा भरोसा')
+  assert.match((await B('/?design=neel')).b, /data-d="neel"/); assert.match(await g(B), /data-d="sona"/)
+  await q("update kirana_app.shops set web=web||'{\"design\":\"x\\\"><b>\",\"color\":\"red;}\"}' where id='s2'"); assert.match(await g(B), /data-d="bazaar"/); assert.ok(!(await g(B)).includes('red;}'))
+})
+test('पहुँचाने की फ़ोटो और सूचना सिर्फ़ उसी ऑर्डर की', async () => {
+  const o = (await B('/api/orders', { ...form, items: [{ id: 'm', q: 4 }] })).b.order; assert.equal((await B(`/api/orders/${o.id}/photo`)).s, 404)
+  await q("insert into kirana_app.proofs(ord,type,data) values($1,'image/jpeg',$2)", [o.id, Buffer.from('ffd8', 'hex')]); await q("update kirana_app.orders set proof=5,status='done' where id=$1", [o.id])
+  assert.ok((await B('/api/orders/' + o.id)).b.order.photo); assert.equal((await B(`/api/orders/${o.id}/photo`)).h.get('content-type'), 'image/jpeg'); assert.equal((await A(`/api/orders/${o.id}/photo`)).s, 404)
+  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/x', keys: { p256dh: 'B'.repeat(87), auth: 'a'.repeat(22) } }; assert.equal((await B(`/api/orders/${o.id}/push`, { sub })).s, 200)
+  for (const e of ['http://localhost:5432/', 'https://evil.test/fcm.googleapis.com/', 'https://fcm.googleapis.com.evil.test/']) assert.equal((await B(`/api/orders/${o.id}/push`, { sub: { ...sub, endpoint: e } })).s, 400, e)
+  const r = await q('select ord from kirana_app.buyer_push'); assert.deepEqual(r, [{ ord: o.id }]); await q("update kirana_app.orders set status='cancelled' where id=$1", [o.id])
+})
+test('लॉगिन सिर्फ़ Gmail से, हर दुकान का खाता अलग', async () => {
+  for (const p of ['join', 'login']) assert.equal((await B('/api/' + p, { mobile: '9876543210', password: 'kuch-bhi' })).s, 404)
+  const old = (await B('/api/orders', { ...form, items: [{ id: 'm', q: 4 }] })).b.order
+  await q("insert into kirana_app.conf values('google','{\"client_id\":\"meri-id.apps.googleusercontent.com\"}') on conflict(k) do update set v=excluded.v")
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }), jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'k1', alg: 'RS256' }, e = o => Buffer.from(JSON.stringify(o)).toString('base64url')
+  const token = (x = {}, key = privateKey, hd = {}) => { const t = e({ alg: 'RS256', kid: 'k1', ...hd }) + '.' + e({ iss: 'https://accounts.google.com', aud: 'meri-id.apps.googleusercontent.com', sub: '111', email: 'sita@gmail.com', email_verified: true, name: 'सीता', exp: Date.now() / 1000 + 600, ...x }); return t + '.' + crypto.sign('RSA-SHA256', Buffer.from(t), key).toString('base64url') }
+  const s2 = createApp({ db: D, fetch: async u => new Response(JSON.stringify(/certs/.test(u) ? { keys: [jwk] } : {})) }).listen(0); await new Promise(r => s2.on('listening', r)); const b2 = `http://127.0.0.1:${s2.address().port}`
+  try {
+    const cl = at => { const c = client(at, b2); return c }, g = cl('/d/sharma')
+    assert.equal((await g('/api/shop')).b.shop.google, true); assert.equal((await g('/api/orders', { ...form, items: [{ id: 'm', q: 4 }] })).b.error, 'e_login')
+    const begin = async (c, n) => new URL((await c('/auth/google?next=' + n)).h.get('location')).searchParams
+    const back = async (p, tok) => { const r = await fetch(b2 + '/auth/google', { method: 'POST', redirect: 'manual', body: new URLSearchParams({ id_token: tok, state: p.get('state') }) }); return r.headers.get('location') }
+    const p = await begin(g, '/checkout'); assert.equal(p.get('redirect_uri'), b2 + '/auth/google'); const ok = { nonce: p.get('nonce') }
+    const evil = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey
+    for (const t of [token(ok, evil), token({ ...ok, aud: 'doosra' }), token({ ...ok, exp: 1 }), token({ nonce: 'x' }), token({ ...ok, email_verified: false }), token({ ...ok, iss: 'https://evil.test' }), token(ok, privateKey, { alg: 'none' }), 'kachra']) assert.match(await back(p, t), /account\?e=1$/)
+    const u = await back(p, token(ok)); assert.match(u, /\/d\/sharma\/auth\/done\?t=/)
+    const path = u.slice((b2 + '/d/sharma').length); assert.match((await cl('/d/sharma')(path)).h.get('location'), /e=1$/, 'दूसरे ब्राउज़र में वही लिंक नहीं चलता')
+    const p2 = await begin(g, '/checkout'), u2 = (await back(p2, token({ nonce: p2.get('nonce') }))).slice((b2 + '/d/sharma').length); assert.equal((await g(u2)).h.get('location'), '/d/sharma/checkout'); const m = (await g('/api/me')).b.me; assert.equal(m.email, 'sita@gmail.com'); assert.equal(m.name, 'सीता')
+    assert.match((await g(u2)).h.get('location'), /e=1$/, 'पर्ची एक ही बार')
+    assert.equal((await g('/api/claim', { orders: [old.id] })).s, 200); const jar = (await g('/api/me')); assert.deepEqual(jar.b.orders.map(x => x.id), [old.id])
+    const ck = Object.entries(jar.jar).map(x => x.join('=')).join('; '); assert.equal((await fetch(b2 + '/api/me', { headers: { cookie: ck } })).status, 401, 'एक दुकान का लॉगिन दूसरी में नहीं चलता')
+    await q("update kirana_app.orders set status='rejected' where id=$1", [old.id]); const n = await g('/api/orders', { ...form, items: [{ id: 'm', q: 4 }] }); assert.equal(n.s, 201); assert.equal((await g('/api/me')).b.orders.length, 2); await q("update kirana_app.orders set status='rejected' where id=$1", [n.b.order.id])
+    assert.equal((await g('/auth/google?next=https://evil.test')).s, 303); assert.equal((await g('/api/logout', {})).s, 200); assert.equal((await g('/api/me')).s, 401)
+  } finally { s2.closeAllConnections(); s2.close(); await q("delete from kirana_app.conf where k='google'") }
 })
 test('फोटो, नक्शा और पुराने लिंक', async () => {
   await q("insert into kirana_app.photos values('s2','m','image/png',$1,3)", [Buffer.from('89504e47', 'hex')]); const p = (await B('/api/shop')).b.products.find(x => x.id === 'm'); assert.equal(p.img, 'm?v=3'); assert.equal((await B('/img/m?v=3')).h.get('content-type'), 'image/png'); assert.equal((await A('/img/m')).s, 404)
