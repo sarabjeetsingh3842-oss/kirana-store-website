@@ -3,7 +3,7 @@ import { langSel, startLang } from './i18n.js'
 const $ = s => document.querySelector(s), root = $('#root')
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const WA = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.8zM9 9c0 3 3 6 6 6l1-1.5-2-1-1 .8c-1-.4-1.8-1.2-2.2-2.2l.8-1-1-2z"/></svg>'
-let shops = [], q = ''
+let shops = [], q = '', me = {}
 async function api(p, b = {}) {
   let r; try { r = await fetch('/api/admin/' + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }) } catch { throw new Error('इंटरनेट नहीं है। नेट देखकर फिर कोशिश करें।') }
   const j = await r.json().catch(() => ({ err: 'सर्वर चालू हो रहा है। एक मिनट में फिर कोशिश करें।' })); if (!r.ok) { if (r.status === 401) login(); throw Object.assign(new Error(j.err), j) } return j
@@ -12,7 +12,7 @@ const MON = ['जन', 'फ़र', 'मार्च', 'अप्रै', 'म�
 const phOf = s => { let d = s.replace(/[०-९]/g, c => c.charCodeAt(0) - 0x966).replace(/\D/g, ''); if (d.length === 12 && d.startsWith('91')) d = d.slice(2); return d.length === 11 && d[0] === '0' ? d.slice(1) : d }
 const waSt = v => { const p = phOf(v); return !p ? ['', 'नंबर डालें'] : /^[6-9]\d{9}$/.test(p) ? ['ok', WA + 'नंबर सही लिखा है'] : !/^[6-9]/.test(p) || p.length > 10 ? ['no', 'नंबर सही नहीं है'] : ['', 10 - p.length + ' अंक बाकी'] }
 const link = s => location.origin + '/s/' + s.link
-const msg = s => `नमस्ते जी,\n${s.n} का किराना ऐप तैयार है।\n\n${s.pw || !s.open ? 'यह लिंक दबाएँ और अपना पासवर्ड बनाएँ' : 'अपना ऐप खोलने के लिए यह लिंक दबाएँ'}:\n${link(s)}\n\nमोबाइल और लैपटॉप, दोनों पर यही लिंक चलेगा।\nयह लिंक सिर्फ़ आपकी दुकान का है, किसी और को न भेजें।${s.url ? `\n\nयह आपकी वेबसाइट है, इसे अपने ग्राहकों को भेजें:\n${s.url}` : ''}`
+const msg = s => `नमस्ते जी,\n${s.n} का किराना ऐप तैयार है।\n\n${s.pw || !s.open ? 'यह लिंक दबाएँ और अपना पासवर्ड बनाएँ' : 'अपना ऐप खोलने के लिए यह लिंक दबाएँ'}:\n${link(s)}\n\nमोबाइल और लैपटॉप, दोनों पर यही लिंक चलेगा।\nयह लिंक सिर्फ़ आपकी दुकान का है, किसी और को न भेजें।${s.url ? `\n\nयह आपकी वेबसाइट है, इसे अपने ग्राहकों को भेजें:\n${s.url}` : ''}${me.n || me.firm ? `\n\n${[me.n, me.firm, me.ph].filter(Boolean).join('\n')}` : ''}`
 const waUrl = s => `https://wa.me/91${s.ph}?text=${encodeURIComponent(msg(s))}`
 /** फॉर्म भेजना: बटन एक ही बार दबे, गलती वहीं दिखे */
 const run = (f, go) => f.addEventListener('submit', async e => { e.preventDefault(); const b = f.querySelector('[type=submit]'), er = f.querySelector('.er'); if (b.disabled) return; b.disabled = true; er.textContent = ''; const t = setTimeout(() => { er.textContent = 'सर्वर जाग रहा है, एक मिनट तक लग सकता है...' }, 5000); try { await go(Object.fromEntries(new FormData(f)), f) } catch (x) { clearTimeout(t); er.textContent = x.message } clearTimeout(t); b.disabled = false })
@@ -73,6 +73,12 @@ function detail(s, at = 0) {
     sure(box.querySelector('#ac'), s.active ? 'पक्का? बंद करने के लिए फिर दबाएँ' : 'चालू करने के लिए फिर दबाएँ', async () => { put((await api('active', { id: s.id, on: !s.active })).shop); d.close() })
   }, box => webForm(box, s), box => payForm(box, s.id)], at)
 }
+/* एडमिन की अपनी जानकारी: पहले से भरी आती है, बदली जा सकती है */
+const mine = () => { const e = $('#me'); if (!e) return; const c = [me.ph && '+91 ' + me.ph, me.em, me.gs && 'GST ' + me.gs].filter(Boolean); e.innerHTML = me.n || me.firm ? `<span class="g"><b data-raw>${esc(me.firm || me.n)}</b>${me.firm && me.n ? `<span data-raw>${esc(me.n)}</span>` : ''}<small data-raw>${c.map(esc).join(' · ')}</small>${me.ad ? `<small data-raw>${esc(me.ad)}</small>` : ''}</span><button type="button" class="sm" id="med">बदलें</button>` : '<span class="g"><b>मेरी जानकारी</b><small>अपना नाम, फर्म और WhatsApp नंबर डालें।</small></span><button type="button" class="sm pri" id="med">भरें</button>'; $('#med').addEventListener('click', meForm) }
+function meForm() {
+  const d = sheet(`<div class="col"><div class="hd"><h2>मेरी जानकारी</h2><button type="button" class="sm" data-x>बंद करें</button></div><form>${inp('firm', 'फर्म का नाम', me.firm, 'maxlength="80"')}${inp('n', 'मेरा नाम', me.n, 'maxlength="60"')}<label>मेरा WhatsApp नंबर<input name="ph" inputmode="numeric" maxlength="16" value="${esc(me.ph)}" autocomplete="off"><span class="st"></span></label>${inp('em', 'ईमेल', me.em, 'inputmode="email" autocapitalize="off" maxlength="100"')}${inp('gs', 'GST नंबर', me.gs, 'maxlength="15" autocapitalize="characters"')}${inp('ad', 'पता', me.ad, 'maxlength="300"')}<p class="mu">दुकानदार को भेजे WhatsApp संदेश के नीचे आपका नाम, फर्म और नंबर लिखा जाएगा।</p><p class="er" role="alert"></p><button class="pri xl" type="submit">सेव करें</button></form></div>`), f = d.querySelector('form')
+  wire(f); run(f, async v => { me = await api('me', { set: { ...v, ph: phOf(v.ph) } }); mine(); d.close() })
+}
 /* एक बार की सेटिंग: डोमेन, ग्राहक का Google लॉगिन और WhatsApp Business */
 const TPLS = [['kirana_new_order', 'नया ऑनलाइन ऑर्डर {{1}}, ग्राहक {{2}}, रकम {{3}}। किराना ऐप खोलकर स्वीकार करें।'], ['kirana_order_accepted', 'नमस्ते जी, {{1}} ने आपका ऑर्डर {{2}} स्वीकार कर लिया है। आपका बिल {{3}} का है। बिल देखने और पेमेंट के लिए यहाँ दबाएँ: {{4}} धन्यवाद।'], ['kirana_order_delivered', 'नमस्ते जी, {{1}} ने आपका ऑर्डर {{2}} पहुँचा दिया है। सामान की फ़ोटो और बिल यहाँ देखें: {{3}} धन्यवाद।']]
 function settings() {
@@ -94,9 +100,9 @@ function settings() {
   }, domain])
 }
 async function main() {
-  shops = (await api('list')).shops
-  root.innerHTML = `<header><h1>किराना एडमिन</h1>${langSel('lg')}<button type="button" class="sm" id="st">सेटिंग</button><button type="button" class="sm" id="out">लॉगआउट</button></header><main><section><form id="add"><h2>नई दुकान जोड़ें</h2>${FIELDS()}<p class="er" role="alert"></p><button class="pri xl" type="submit">अकाउंट बनाएँ</button></form></section><section><div class="hd"><h2 id="cnt"></h2><input type="search" id="q" placeholder="नाम या नंबर से खोजें" aria-label="दुकान खोजें"></div><div id="list"></div></section></main>`
-  const f = $('#add'); wire(f); let same = ''
+  [{ shops }, me] = await Promise.all([api('list'), api('me')])
+  root.innerHTML = `<header><h1>किराना एडमिन</h1>${langSel('lg')}<button type="button" class="sm" id="st">सेटिंग</button><button type="button" class="sm" id="out">लॉगआउट</button></header><main><div class="col"><section id="me" class="me"></section><section><form id="add"><h2>नई दुकान जोड़ें</h2>${FIELDS()}<p class="er" role="alert"></p><button class="pri xl" type="submit">अकाउंट बनाएँ</button></form></section></div><section><div class="hd"><h2 id="cnt"></h2><input type="search" id="q" placeholder="नाम या नंबर से खोजें" aria-label="दुकान खोजें"></div><div id="list"></div></section></main>`
+  mine(); const f = $('#add'); wire(f); let same = ''
   run(f, async v => { try { const { shop } = await api('add', { ...v, ok: same === v.ph }); same = ''; f.reset(); f.ph.dispatchEvent(new Event('input')); put(shop); share(shop, true) } catch (x) { if (x.dup) { same = v.ph; throw new Error(x.message + ' इसी नंबर पर दूसरी दुकान बनानी है तो फिर से दबाएँ।') } throw x } })
   $('#q').addEventListener('input', e => { q = e.target.value; list() }); $('#st').addEventListener('click', settings); $('#out').addEventListener('click', async () => { await api('out').catch(() => {}); login() })
   $('#list').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const s = shops.find(x => x.id === (b.dataset.o || b.dataset.s)); if (b.dataset.o) detail(s); else share(s) }); list()

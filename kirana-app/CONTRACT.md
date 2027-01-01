@@ -40,5 +40,8 @@ One Postgres, schema `kirana_app`, created by `kirana-app/schema.sql`. Both serv
 ## Bill
 - From `accepted` on, `SITE/o/<id>` is the customer's bill, numbered by the order. On delivery the app adds the shop's own bill, record `B` with id `w<order id>`, `no` in the shop's running series and `on` = the order number.
 
+## Staff and roles
+Only the app uses these: `staff_links` (one link per staff member), `devices.staff`, and `shop.roles` / `shop.staff` inside the shop record. Roles never change what the website shows. The website should leave them as they are.
+
 ## Env
 `SITE_URL`, `APP_URL`, `PAY_KEY` (Render env group, generated) on both services.

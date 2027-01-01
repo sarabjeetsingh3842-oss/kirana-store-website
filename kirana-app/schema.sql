@@ -58,3 +58,7 @@ create table if not exists kirana_app.proofs(ord text primary key references kir
 -- ग्राहक के फ़ोन या कंप्यूटर पर ऑर्डर की सूचना। वेबसाइट लिखती है, ऐप का सर्वर भेजता है।
 create table if not exists kirana_app.buyer_push(endpoint text primary key, ord text not null references kirana_app.orders(id) on delete cascade, sub jsonb not null, lang text not null default 'hi', at timestamptz not null default now());
 create index if not exists buyer_push_ord on kirana_app.buyer_push(ord);
+
+-- कर्मचारी का अपना लिंक, और कौन-सा डिवाइस किस कर्मचारी का है (खाली मतलब मालिक)
+create table if not exists kirana_app.staff_links(tok text primary key, shop text not null references kirana_app.shops(id), staff text not null, fails int not null default 0, until timestamptz, unique (shop, staff));
+alter table kirana_app.devices add column if not exists staff text;

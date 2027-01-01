@@ -56,5 +56,7 @@ services:
         fromDatabase:
           name: kirana-db
           property: connectionString
+      - key: ADMIN_ME # एडमिन का नाम, फर्म और नंबर। मान सिर्फ़ Render में रखा है, यहाँ नहीं
+        sync: false
       - key: ADMIN_SETUP # एडमिन के पहले लिंक के कोड का sha256, कोड खुद नहीं
         value: fae4d41ad2ca36fced1c2c124c0e6eae71ed806d98730c1382d58247752d0b4a

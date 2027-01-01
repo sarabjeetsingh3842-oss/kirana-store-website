@@ -1,4 +1,5 @@
 // दुकान की वेबसाइट का हिस्सा: प्रोफ़ाइल, छोटा नाम, पेमेंट की सेटिंग, ऑर्डर, सूचना और WhatsApp। पूरा समझौता CONTRACT.md में है।
+import { permsOf } from './roles.mjs'
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import webpush from 'web-push'
@@ -75,8 +76,9 @@ export function online({ Q, tx, Err, txt, device, limit }) {
   async function keys() { if (vapid) return vapid; const k = webpush.generateVAPIDKeys(); await Q(`insert into kirana_app.conf(k,v) values('vapid',$1) on conflict do nothing`, [k]); return vapid = (await Q(`select v from kirana_app.conf where k='vapid'`))[0].v }
   const HOSTS = /(^|\.)(googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/
   async function push(shop, m) {
-    const k = await keys(), l = await Q('select p.endpoint, p.sub from kirana_app.push p join kirana_app.devices d on d.tok = p.tok and not d.off where p.shop=$1', [shop])
-    await Promise.all(l.map(x => webpush.sendNotification(x.sub, JSON.stringify(m), { TTL: 3600, urgency: 'high', timeout: 15000, vapidDetails: { subject: SITE || 'https://localhost', publicKey: k.publicKey, privateKey: k.privateKey } }).catch(async e => { if (e.statusCode === 404 || e.statusCode === 410) await Q('delete from kirana_app.push where endpoint=$1', [x.endpoint]); else console.error('push', e.statusCode ?? e.message) })))
+    const k = await keys(), all = await Q(`select p.endpoint, p.sub, d.staff, l.tok link, t.d->>'r' r, t.d is not null ok, m.d shop from kirana_app.push p join kirana_app.devices d on d.tok = p.tok and not d.off left join kirana_app.staff_links l on l.shop = p.shop and l.staff = d.staff left join kirana_app.recs t on t.shop = p.shop and t.s = 'T' and t.id = d.staff left join kirana_app.recs m on m.shop = p.shop and m.s = 'M' and m.id = 'shop' where p.shop=$1`, [shop])
+    const l = all.filter(x => !x.staff || x.ok && x.link && permsOf(x.shop, x.r).has('ordok'))
+    await Promise.all(l.map(x => webpush.sendNotification(x.sub, JSON.stringify(x.staff ? { ...m, url: m.url.replace(/^\/s\/[\w-]+/, '/s/' + x.link) } : m), { TTL: 3600, urgency: 'high', timeout: 15000, vapidDetails: { subject: SITE || 'https://localhost', publicKey: k.publicKey, privateKey: k.privateKey } }).catch(async e => { if (e.statusCode === 404 || e.statusCode === 410) await Q('delete from kirana_app.push where endpoint=$1', [x.endpoint]); else console.error('push', e.statusCode ?? e.message) })))
   }
 
   /* WhatsApp Business: एडमिन ने जोड़ा हो तभी संदेश अपने आप जाता है, वरना दुकानदार एक बार दबाकर भेजता है */
@@ -114,17 +116,19 @@ export function online({ Q, tx, Err, txt, device, limit }) {
   const out = o => ({ id: o.id, no: o.no, rev: +o.rev, at: +o.at, name: o.name, ph: o.ph, ad: o.ad, pin: o.pin, mode: o.mode, slot: o.slot, pay: o.pay, items: o.items, sub: +o.sub, ship: +o.ship, total: +o.total, note: o.note, lang: o.lang, status: o.status, why: o.why, paid: o.paid, how: o.pay_how, ref: o.pay_ref, dev: o.dev, proof: +o.proof, url: SITE ? `${SITE}/o/${o.id}` : '' })
   const NEXT = { new: ['accepted', 'rejected'], accepted: ['packed', 'out', 'done', 'cancelled'], packed: ['out', 'done', 'cancelled'], out: ['done', 'cancelled'] }
   const pic = b => { const x = Buffer.from(String(b.data ?? ''), 'base64'), h = x.subarray(0, 12).toString('latin1'), type = h.startsWith('\xff\xd8') ? 'image/jpeg' : h.startsWith('RIFF') && h.endsWith('WEBP') ? 'image/webp' : h.startsWith('\x89PNG') ? 'image/png' : ''; need(type && x.length < 4e5, 'फ़ोटो सही नहीं है'); return { x, type } }
+  /** कर्मचारी के फ़ोन पर वही चले जो उसके रोल में है। d.p न हो तो मालिक का डिवाइस है। */
+  const may = async (req, ...k) => { const d = await device(req); need(!d.p || k.some(x => d.p.has(x)), 'यह काम आपके रोल में नहीं है', 403); return d }
   const SHOP = {
-    async web(b, req) { const d = await device(req); return b.set ? saveWeb(d.shop, b.set) : webGet(d.shop) },
-    async pay(b, req) { const d = await device(req); return b.set ? setPay(d.shop, b.set) : getPay(d.shop) },
+    async web(b, req) { const d = await may(req, 'web'); return b.set ? saveWeb(d.shop, b.set) : webGet(d.shop) },
+    async pay(b, req) { const d = await may(req); return b.set ? setPay(d.shop, b.set) : getPay(d.shop) },
     /** rev के बाद बदले ऑर्डर। पहली बार: सारे खुले और पिछले 30 दिन के। */
     async orders(b, req) {
-      const d = await device(req), rev = Number.isSafeInteger(b.rev) ? Math.max(0, b.rev) : 0
+      const d = await may(req, 'ord'), rev = Number.isSafeInteger(b.rev) ? Math.max(0, b.rev) : 0
       const l = rev ? await Q('select * from kirana_app.orders where shop=$1 and rev > $2 order by rev limit 300', [d.shop, rev]) : await Q(`select * from (select * from kirana_app.orders where shop=$1 and (status in ('new','accepted','packed','out') or at > now() - interval '30 days') order by (status in ('new','accepted','packed','out')) desc, at desc limit 500) x order by rev`, [d.shop])
-      return { orders: l.map(out), rev: l.length ? +l.at(-1).rev : rev, no: d.no }
+      return { orders: l.filter(o => !d.p || d.p.has('ordok') || !['new', 'rejected'].includes(o.status)).map(out), rev: l.length ? +l.at(-1).rev : rev, no: d.no }
     },
     async order(b, req) {
-      const d = await device(req), to = String(b.to ?? '')
+      const to = String(b.to ?? ''), d = await may(req, ['packed', 'out', 'done'].includes(to) ? 'ord' : 'ordok')
       const o = await tx(async q => {
         const [o] = await q('select * from kirana_app.orders where id=$1 and shop=$2 for update', [String(b.id), d.shop]); need(o, 'यह ऑर्डर नहीं मिला', 404)
         if (to === 'paid' || to === 'unpaid') { need(!['new', 'rejected', 'cancelled', 'done'].includes(o.status), 'इस ऑर्डर में यह नहीं बदल सकता'); need(to === 'paid' || !['razorpay', 'cashfree'].includes(o.pay_how), 'यह पैसा गेटवे से आया है, इसे नहीं हटा सकते'); return (await q('update kirana_app.orders set paid=$2, paid_at=case when $2 then now() end, pay_how=case when $2 then $3 else $4 end where id=$1 returning *', [o.id, to === 'paid', 'दुकान', '']))[0] }
@@ -142,19 +146,19 @@ export function online({ Q, tx, Err, txt, device, limit }) {
       return { order: out(o), sent }
     },
     async push(b, req) {
-      const d = await device(req); if (!b.sub) return { key: (await keys()).publicKey }
+      const d = await may(req, 'ord'); if (!b.sub) return { key: (await keys()).publicKey }
       const e = String(b.sub.endpoint ?? ''), k = b.sub.keys ?? {}; need(e.length < 1000 && URL.canParse(e) && new URL(e).protocol === 'https:' && HOSTS.test(new URL(e).hostname) && /^[\w-]{80,100}={0,2}$/.test(k.p256dh) && /^[\w-]{20,30}={0,2}$/.test(k.auth), 'सूचना चालू नहीं हुई')
       await Q('insert into kirana_app.push(endpoint,shop,tok,sub) values($1,$2,$3,$4) on conflict(endpoint) do update set shop=$2,tok=$3,sub=$4,at=now()', [e, d.shop, d.tok, { endpoint: e, keys: { p256dh: k.p256dh, auth: k.auth } }]); return {}
     },
     /** सामान पहुँचाने की फ़ोटो। पहुँचने के बाद भी लगा या बदल सकते हैं। */
     async proof(b, req) {
-      const d = await device(req), { x, type } = pic(b); return tx(async q => {
+      const d = await may(req, 'ord'), { x, type } = pic(b); return tx(async q => {
         const [o] = await q('select id, status from kirana_app.orders where id=$1 and shop=$2 for update', [String(b.id), d.shop]); need(o, 'यह ऑर्डर नहीं मिला', 404); need(['accepted', 'packed', 'out', 'done'].includes(o.status), 'इस ऑर्डर में फ़ोटो नहीं लग सकती', 409)
         await q('insert into kirana_app.proofs(ord,type,data) values($1,$2,$3) on conflict(ord) do update set type=$2, data=$3, at=now()', [o.id, type, x]); return { order: out((await q('update kirana_app.orders set proof=$2 where id=$1 returning *', [o.id, Date.now()]))[0]) }
       })
     },
     async photo(b, req) {
-      const d = await device(req), p = String(b.p ?? '').slice(0, 64); if (b.del) { await Q('delete from kirana_app.photos where shop=$1 and p=$2', [d.shop, p]); return {} }
+      const p = String(b.p ?? '').slice(0, 64), d = await may(req, 'web', ...(p.startsWith('_') ? [] : ['add'])); if (b.del) { await Q('delete from kirana_app.photos where shop=$1 and p=$2', [d.shop, p]); return {} }
       const { x, type } = pic(b)
       const [n] = await Q('select count(*)::int c from kirana_app.photos where shop=$1 and p<>$2', [d.shop, p]); need(n.c < 1000, 'एक दुकान में 1000 से ज़्यादा फ़ोटो नहीं रख सकते')
       const v = Date.now(); await Q('insert into kirana_app.photos(shop,p,type,data,v) values($1,$2,$3,$4,$5) on conflict(shop,p) do update set type=$3,data=$4,v=$5', [d.shop, p, type, x, v]); return { v }

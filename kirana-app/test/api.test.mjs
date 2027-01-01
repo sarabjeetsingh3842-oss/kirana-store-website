@@ -2,12 +2,12 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { after, before, test } from 'node:test'
-import { createHash, createDecipheriv } from 'node:crypto'
+import { createHash, createDecipheriv, pbkdf2Sync } from 'node:crypto'
 import pg from 'pg'
 const PORT = 4567, B = `http://127.0.0.1:${PORT}`, CODE = 'test-setup-code-123456'; let p, ck = ''
 const call = async (path, b = {}, h = {}) => { const r = await fetch(B + '/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: ck, 'X-Forwarded-For': Math.random() + '', ...h }, body: JSON.stringify(b) }); const c = r.headers.get('set-cookie'); if (c) ck = c.split(';')[0]; return { s: r.status, ...(await r.json()) } }
 const au = t => ({ Authorization: 'Bearer ' + t }), prod = (id, st) => ({ s: 'P', id, k: 'n', d: { id, n: id, st } })
-before(async () => { p = spawn('node', ['server.mjs'], { env: { ...process.env, PORT, ADMIN_SETUP: createHash('sha256').update(CODE).digest('hex'), INSECURE: '1', PAY_KEY: 'jaanch', SITE_URL: 'https://site.test' }, stdio: 'inherit' }); for (let i = 0; i < 50; i++) { try { if ((await fetch(B + '/healthz')).ok) return } catch { } await new Promise(r => setTimeout(r, 100)) } throw new Error('नहीं चला') })
+before(async () => { p = spawn('node', ['server.mjs'], { env: { ...process.env, PORT, ADMIN_SETUP: createHash('sha256').update(CODE).digest('hex'), INSECURE: '1', PAY_KEY: 'jaanch', ADMIN_ME: JSON.stringify({ firm: 'नमूना फर्म', n: 'नमूना', ph: '+91 90000 00001' }), SITE_URL: 'https://site.test' }, stdio: 'inherit' }); for (let i = 0; i < 50; i++) { try { if ((await fetch(B + '/healthz')).ok) return } catch { } await new Promise(r => setTimeout(r, 100)) } throw new Error('नहीं चला') })
 after(() => p.kill())
 let A, Z, a, a2, z
 test('एडमिन', async () => {
@@ -79,3 +79,34 @@ test('बंद, चालू और नया लिंक', async () => {
   for (let i = 0; i < 5; i++) await call('join', { link: n.link, pin: 'galat001' }); assert.equal((await call('join', { link: n.link, pin: 'nayapass59' })).s, 429)
 })
 test('फ़ाइलें', async () => { for (const u of ['/../server.mjs', '/%2e%2e/server.mjs', '/admin/../package.json', '/admin/%2e%2e%2fserver.mjs']) assert.notEqual((await fetch(B + u)).status, 200, u); assert.equal((await fetch(B + '/s/' + Z.link)).status, 200); assert.equal((await (await fetch(B + `/s/${Z.link}/app.webmanifest`)).json()).start_url, '/s/' + Z.link) })
+test('कर्मचारी: अपने लिंक और PIN से, सिर्फ़ अपने रोल का डेटा और काम', async () => {
+  const S = (await call('admin/add', { n: 'रोल स्टोर', ph: '9876500001' })).shop, o = await call('join', { link: S.link, pin: 'malik4821' }); let n = 0, cur = 0
+  const H = async pin => { const s = Buffer.from('00112233445566778899aabbccddeeff', 'hex'); return { h: pbkdf2Sync(pin, s, 210000, 32, 'sha256').toString('hex'), s: s.toString('hex') } }
+  const own = (...ch) => call('sync', { cur: 0, ops: [{ n: ++n, ch }] }, au(o.tok)), N = (s, d) => ({ s, id: d.id, k: 'n', d }), line = { p: 'p1', n: 'चीनी', u: 'किलो', q: 2, r: 45, d: 0, gst: 0, buy: 0 }
+  await own(N('M', { id: 'shop', n: 'रोल स्टोर' }), N('P', { id: 'p1', n: 'चीनी', st: 50, sell: 45, buy: 38 }), N('C', { id: 'c1', n: 'राम', L: [{ g: 100, r: 0 }] }), N('K', { id: 'k1', in: 5, out: 0 }), N('V', { id: 'v1', n: 'थोक', L: [] }), N('B', { id: 'b1', no: 1, tot: 45, back: 0, it: [{ ...line, q: 1, buy: 38 }] }),
+    N('T', { id: 't1', n: 'मोहन', r: 'cash', pin: await H('4826') }), N('T', { id: 't2', n: 'सोनू', r: 'dlv', pin: await H('5937') }))
+  const l1 = (await call('slink', { id: 't1' }, au(o.tok))).link, l2 = (await call('slink', { id: 't2' }, au(o.tok))).link; assert.equal((await call('slink', { id: 't1' }, au(o.tok))).link, l1); assert.equal((await call('slink', { id: 'nahi' }, au(o.tok))).s, 404)
+  const i = await call('link', { link: l1 }); assert.deepEqual(i.staff, { id: 't1', n: 'मोहन' }); assert.ok(!('ph' in i)); assert.equal((await call('join', { link: l1, pin: '0000' })).s, 403); assert.equal((await call('join', { link: l1, pin: 'malik4821' })).s, 403)
+  const a = await call('join', { link: l1, pin: '4826' }), d = await call('join', { link: l2, pin: '5937' }); assert.equal(a.no, 2); assert.equal(a.pin.h, (await H('4826')).h); assert.equal(a.pinv, undefined)
+  const get = async (t, pv, ops = [], cur = 0) => call('sync', { cur, pv, ops }, au(t)), ids = r => r.recs.filter(x => x[2]).map(x => x[0] + ':' + x[1]).sort(), one = (r, id) => r.recs.find(x => x[1] === id)?.[2]
+  let r = await get(a.tok); assert.equal(r.reset, true); assert.deepEqual(ids(r), ['B:b1', 'C:c1', 'M:shop', 'P:p1', 'T:t1']); assert.equal(one(r, 'p1').buy, 0); assert.equal(one(r, 'b1').it[0].buy, 0); assert.equal(r.pin, undefined)
+  const q = await get(d.tok); assert.deepEqual(ids(q), ['M:shop', 'P:p1', 'T:t2'])
+  /* कैशियर का बिल लगे, पर भाव, कर्मचारी, सेटिंग और हटाना नहीं */
+  r = await get(a.tok, r.pv, [{ n: 1, ch: [N('B', { id: 'b2000001', no: 2000001, tot: 90, back: 0, by: 'मालिक', it: [line] }), { s: 'P', id: 'p1', k: 'p', inc: { st: -2 } }, { s: 'P', id: 'p1', k: 'p', set: { sell: 1 } }, { s: 'P', id: 'p1', k: 'd' }, { s: 'T', id: 't1', k: 'p', set: { r: 'mgr' } }, { s: 'M', id: 'shop', k: 'p', set: { n: 'नकली', roles: [] } }, N('K', { id: 'k9', in: 0, out: 500 * -1 }), { s: 'B', id: 'b1', k: 'd' }, { s: 'C', id: 'c1', k: 'p', set: { L: [] } }] }])
+  assert.equal(r.reset, false); const z = await call('sync', { cur: 0, ops: [] }, au(o.tok)); assert.equal(one(z, 'b2000001').by, 'मोहन'); assert.equal(one(z, 'b2000001').it[0].buy, 38); assert.equal(one(z, 'p1').st, 48); assert.equal(one(z, 'p1').sell, 45); assert.equal(one(z, 't1').r, 'cash'); assert.equal(one(z, 'shop').n, 'रोल स्टोर'); assert.equal(one(z, 'shop').roles, undefined); assert.ok(!one(z, 'k9')); assert.ok(one(z, 'b1')); assert.equal(one(z, 'c1').L.length, 1); assert.equal(z.shop.n, 'रोल स्टोर')
+  /* वापसी में सिर्फ़ मात्रा बदले */
+  await get(a.tok, r.pv, [{ n: 2, ch: [{ s: 'B', id: 'b1', k: 'p', set: { it: [{ ...line, q: 1, r: 9999, rq: 1 }], back: 45 } }] }]); const y = one(await call('sync', { cur: 0, ops: [] }, au(o.tok)), 'b1'); assert.equal(y.it[0].r, 45); assert.equal(y.it[0].rq, 1); assert.equal(y.it[0].buy, 38); assert.equal(y.back, 45)
+  /* बाकी रास्ते */
+  for (const [p, b] of [['pay', {}], ['web', {}], ['slink', { id: 't2' }], ['pin', { old: '4826', pin: 'naya12345' }]]) assert.equal((await call(p, b, au(a.tok))).s, 403, p)
+  assert.equal((await call('orders', {}, au(d.tok))).s, 200); assert.equal((await call('order', { id: 'x', to: 'accepted' }, au(d.tok))).s, 403); assert.equal((await call('order', { id: 'x', to: 'done' }, au(d.tok))).s, 404); assert.equal((await call('admin/list', {}, { Cookie: 'ka=' + a.tok })).s, 401)
+  /* रोल बदला: नया डेटा मिले */
+  await own({ s: 'M', id: 'shop', k: 'p', set: { roles: [{ id: 'cash', n: 'कैशियर', p: ['stock', 'add'] }, { id: 'dlv', n: 'डिलीवरी', p: [] }] } }); r = await get(a.tok, r.pv, [], 999); assert.equal(r.reset, true); assert.equal(one(r, 'p1').buy, 38); assert.deepEqual(ids(r), ['B:b2000001', 'M:shop', 'P:p1', 'T:t1']); assert.equal((await call('orders', {}, au(d.tok))).s, 403)
+  /* नया लिंक: पुराना फ़ोन बंद। कर्मचारी हटा: तुरंत बंद */
+  const l3 = (await call('slink', { id: 't1', fresh: true }, au(o.tok))).link; assert.notEqual(l3, l1); assert.equal((await get(a.tok)).s, 401); assert.equal((await call('link', { link: l1 })).s, 404)
+  await own({ s: 'T', id: 't2', k: 'd' }); assert.equal((await get(d.tok)).s, 401); assert.equal((await call('link', { link: l2 })).s, 404); assert.equal((await call('login', { ph: '9876500001', pw: 'malik4821' })).s, 200)
+  await call('admin/relink', { id: S.id }); assert.equal((await call('link', { link: l3 })).s, 404)
+})
+test('एडमिन की अपनी जानकारी सिर्फ़ एडमिन को', async () => {
+  const m = await call('admin/me'); assert.equal(m.firm, 'नमूना फर्म'); assert.equal(m.ph, '9000000001'); assert.equal((await call('admin/me', {}, { Cookie: 'x=1' })).s, 401); assert.ok(!JSON.stringify(await call('admin/state', {}, { Cookie: 'x=1' })).includes('नमूना'))
+  assert.equal((await call('admin/me', { set: { n: 'अ', ph: '123' } })).s, 400); await call('admin/me', { set: { ...m, firm: 'नई फर्म' } }); assert.equal((await call('admin/me')).firm, 'नई फर्म')
+})
