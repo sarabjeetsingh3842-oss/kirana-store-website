@@ -12,7 +12,7 @@ One Postgres, schema `kirana_app`, created by `kirana-app/schema.sql`. Both serv
 - `active` false or `web.off` true: show the page, take no orders.
 
 ## Products
-- View `web_products`. W never writes stock. `left_q` already subtracts open orders.
+- View `web_products`. W never writes stock. Every priced, not hidden item is in it; without stock `left_q` is 0 and W shows it as out of stock. `left_q` already subtracts open orders.
 - Photo: `photos(shop, p)`, `photo_v` is its version. Otherwise W falls back to its own photo by name.
 
 ## Orders
