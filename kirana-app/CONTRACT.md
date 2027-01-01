@@ -37,5 +37,8 @@ One Postgres, schema `kirana_app`, created by `kirana-app/schema.sql`. Both serv
 - `proofs(ord)` holds the delivery photo, `orders.proof` its version (0 = none).
 - W writes `buyer_push(endpoint, ord, sub, lang)`. A sends `{t, b, u}` on accepted, rejected, packed, out, done and on cancelled by the shop.
 
+## Bill
+- From `accepted` on, `SITE/o/<id>` is the customer's bill, numbered by the order. On delivery the app adds the shop's own bill, record `B` with id `w<order id>`, `no` in the shop's running series and `on` = the order number.
+
 ## Env
 `SITE_URL`, `APP_URL`, `PAY_KEY` (Render env group, generated) on both services.

@@ -74,7 +74,7 @@ function detail(s, at = 0) {
   }, box => webForm(box, s), box => payForm(box, s.id)], at)
 }
 /* एक बार की सेटिंग: डोमेन, ग्राहक का Google लॉगिन और WhatsApp Business */
-const TPLS = [['kirana_new_order', 'नया ऑनलाइन ऑर्डर {{1}}, ग्राहक {{2}}, रकम {{3}}। किराना ऐप खोलकर स्वीकार करें।'], ['kirana_order_accepted', 'नमस्ते जी, {{1}} ने आपका ऑर्डर {{2}} स्वीकार कर लिया है। रकम {{3}}। पेमेंट करने और ऑर्डर देखने के लिए यहाँ दबाएँ: {{4}} धन्यवाद।'], ['kirana_order_delivered', 'नमस्ते जी, {{1}} ने आपका ऑर्डर {{2}} पहुँचा दिया है। सामान की फ़ोटो और बिल यहाँ देखें: {{3}} धन्यवाद।']]
+const TPLS = [['kirana_new_order', 'नया ऑनलाइन ऑर्डर {{1}}, ग्राहक {{2}}, रकम {{3}}। किराना ऐप खोलकर स्वीकार करें।'], ['kirana_order_accepted', 'नमस्ते जी, {{1}} ने आपका ऑर्डर {{2}} स्वीकार कर लिया है। आपका बिल {{3}} का है। बिल देखने और पेमेंट के लिए यहाँ दबाएँ: {{4}} धन्यवाद।'], ['kirana_order_delivered', 'नमस्ते जी, {{1}} ने आपका ऑर्डर {{2}} पहुँचा दिया है। सामान की फ़ोटो और बिल यहाँ देखें: {{3}} धन्यवाद।']]
 function settings() {
   const d = sheet(`<div class="col"><div class="hd"><h2>सेटिंग</h2><button type="button" class="sm" data-x>बंद करें</button></div>${tabH(['Gmail लॉगिन', 'WhatsApp', 'डोमेन'])}</div>`)
   const step = l => `<ol>${l.map(x => `<li>${x}</li>`).join('')}</ol>`, code = t => `<code data-raw>${esc(t)}</code>`

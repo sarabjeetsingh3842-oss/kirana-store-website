@@ -21,7 +21,7 @@ export function slugOf(name) {
 /** वेबसाइट के डिज़ाइन और रंग। नाम CONTRACT.md में भी हैं। नई दुकान को बारी-बारी से अगला मिलता है। */
 export const DESIGNS = { bazaar: ['बाज़ार', 'd8202a'], haveli: ['हवेली', '9c1f2e'], bagh: ['बाग़', '1e7a3c'], neel: ['नील', '2446c8'], kesar: ['केसर', 'e06a00'], gulab: ['गुलाब', 'c2256b'], sona: ['सोना', 'c9973a'], chandni: ['चाँदनी', '0b6e8f'] }
 const BUYER = {
-  accepted: ['ऑर्डर {no} स्वीकार हो गया', 'दुकान आपका सामान तैयार कर रही है।'], rejected: ['ऑर्डर {no} नहीं लिया जा सका', 'कारण देखने के लिए यहाँ दबाएँ।'], packed: ['ऑर्डर {no} पैक हो गया', 'जल्दी आपके पास पहुँचेगा।'],
+  accepted: ['ऑर्डर {no} स्वीकार हो गया', 'आपका बिल {amt} का है। बिल देखने के लिए यहाँ दबाएँ।'], rejected: ['ऑर्डर {no} नहीं लिया जा सका', 'कारण देखने के लिए यहाँ दबाएँ।'], packed: ['ऑर्डर {no} पैक हो गया', 'जल्दी आपके पास पहुँचेगा।'],
   out: ['ऑर्डर {no} निकल चुका है', 'सामान आपके पास आ रहा है।'], ready: ['ऑर्डर {no} तैयार है', 'दुकान से ले जाएँ।'], done: ['ऑर्डर {no} पहुँच गया', 'फ़ोटो और बिल देखने के लिए यहाँ दबाएँ।'], cancelled: ['ऑर्डर {no} रद्द हुआ', 'कारण देखने के लिए यहाँ दबाएँ।'],
 }
 const NO = new Set(['app', 'mail', 'admin', 'api', 'd', 'o', 's', 'pay', 'login', 'www', 'main'])
@@ -105,7 +105,7 @@ export function online({ Q, tx, Err, txt, device, limit }) {
     const [s] = await Q('select n from kirana_app.shops where id=$1', [o.shop]), k = await keys()
     await Promise.all(l.map(async x => {
       if (!URL.canParse(x.endpoint) || new URL(x.endpoint).protocol !== 'https:' || !HOSTS.test(new URL(x.endpoint).hostname) || x.sub?.endpoint !== x.endpoint) return
-      const f = t => t.replace('{no}', o.no).replace('{why}', o.why).trim(), b = o.status === 'accepted' && o.pay === 'online' && !o.paid ? 'अब पेमेंट कर सकते हैं। यहाँ दबाएँ।' : m[1]
+      const f = t => t.replace('{no}', o.no).replace('{amt}', money(o.total)).replace('{why}', o.why).trim(), b = m[1]
       await webpush.sendNotification(x.sub, JSON.stringify({ t: `${s.n}: ${f(await word(x.lang, m[0]))}`, b: o.why && o.status === 'rejected' ? o.why : f(await word(x.lang, b)), u: `${SITE}/o/${o.id}` }), { TTL: 86400, urgency: 'high', timeout: 15000, vapidDetails: { subject: SITE || 'https://localhost', publicKey: k.publicKey, privateKey: k.privateKey } }).catch(async e => { if (e.statusCode === 404 || e.statusCode === 410) await Q('delete from kirana_app.buyer_push where endpoint=$1', [x.endpoint]); else console.error('buyer push', e.statusCode ?? e.message) })
     }))
   }
