@@ -16,6 +16,10 @@ envVarGroups:
         value: https://kirana-store-website-as38.onrender.com
       - key: APP_URL
         value: https://kirana-app-fk0k.onrender.com
+      - key: LINK_SITE # लोगों को भेजे जाने वाले लिंक इन्हीं दो पतों से बनते हैं
+        value: https://kirana-online-shop.onrender.com
+      - key: LINK_APP
+        value: https://kirana-online-app.onrender.com
 
 services:
   - type: web
@@ -61,41 +65,41 @@ services:
       - key: ADMIN_SETUP # एडमिन के पहले लिंक के कोड का sha256, कोड खुद नहीं
         value: fae4d41ad2ca36fced1c2c124c0e6eae71ed806d98730c1382d58247752d0b4a
 
-  # याद रखने लायक तीन मुफ़्त पते। ये असली पते पर भेज देते हैं, पुराने लिंक भी चलते रहते हैं।
+  # बाँटने वाले तीन मुफ़्त पते। ये पेज कभी सोते नहीं: असली सर्वर सोया हो तो उसे जगाकर वही पेज खोलते हैं, इसलिए 502 नहीं दिखता।
   # पता (kirana-online-...) बदलना हो तो नया जोड़ें, पुराना न हटाएँ, वरना बाँटे हुए लिंक बंद हो जाएँगे।
   - type: web
     name: kirana-online-admin
     runtime: static
     buildCommand: echo ok
-    staticPublishPath: links
+    staticPublishPath: links/admin
     buildFilter:
       paths:
         - links/**
     routes:
-      - type: redirect
+      - type: rewrite
         source: /*
-        destination: https://kirana-app-fk0k.onrender.com/admin
+        destination: /index.html
   - type: web
     name: kirana-online-app
     runtime: static
     buildCommand: echo ok
-    staticPublishPath: links
+    staticPublishPath: links/app
     buildFilter:
       paths:
         - links/**
     routes:
-      - type: redirect
+      - type: rewrite
         source: /*
-        destination: https://kirana-app-fk0k.onrender.com/*
+        destination: /index.html
   - type: web
     name: kirana-online-shop
     runtime: static
     buildCommand: echo ok
-    staticPublishPath: links
+    staticPublishPath: links/shop
     buildFilter:
       paths:
         - links/**
     routes:
-      - type: redirect
+      - type: rewrite
         source: /*
-        destination: https://kirana-store-website-as38.onrender.com/*
+        destination: /index.html

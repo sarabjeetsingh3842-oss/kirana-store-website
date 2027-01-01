@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>किराना दुकान, ऑनलाइन ऑर्डर करें</title>
+<meta name="description" content="आटा, दाल, तेल, मसाले और रोज़ का सारा सामान, सीधे आपके घर।">
+<meta property="og:title" content="किराना दुकान, ऑनलाइन ऑर्डर करें"><meta property="og:description" content="आटा, दाल, तेल, मसाले और रोज़ का सारा सामान, सीधे आपके घर।"><meta property="og:type" content="website"><meta property="og:image" content="https://kirana-online-shop.onrender.com/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#04151a"><meta name="robots" content="noindex">
+<link rel="preconnect" href="https://kirana-store-website-as38.onrender.com">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;background:radial-gradient(circle at 50% 30%,#0c3f47,#04151a 70%);color:#fff;font:600 20px/1.5 system-ui,"Noto Sans Devanagari",sans-serif}
+.s{width:132px;height:96px}.s path{transform-origin:66px 30px}h1{font-size:30px;line-height:1.25;margin:0;max-width:16em}p{margin:0;color:#c3d3d6;font-weight:400;max-width:26em}.b{width:220px;height:6px;border-radius:9px;background:#ffffff26;overflow:hidden}.b i{display:block;width:40%;height:100%;border-radius:9px;background:#ffc23d;animation:g 1.3s ease-in-out infinite alternate}@keyframes g{to{transform:translateX(150%)}}a{color:#04151a;background:#ffc23d;padding:12px 26px;border-radius:99px;text-decoration:none}[hidden]{display:none}@media(prefers-reduced-motion:reduce){.b i{animation-duration:4s}}body:not(.on)>*{opacity:0}body>*{transition:opacity .3s}
+</style>
+</head>
+<body>
+<svg class="s" viewBox="0 0 132 96" aria-hidden="true"><path fill="#f3e6cf" d="M14 34h104v58H14z"/><path fill="#04151a" d="M26 48h46v44H26zM82 48h26v24H82z"/><path fill="#d3202a" d="M8 8h116l8 26a9.4 9.4 0 0 1-18.900 0 9.400 9.400 0 0 1-18.900 0 9.400 9.400 0 0 1-18.800 0 9.400 9.400 0 0 1-18.900 0 9.400 9.400 0 0 1-18.800 0 9.400 9.400 0 0 1-18.900 0A9.400 9.400 0 0 1 0 34z"/></svg>
+<h1 role="status">दुकान खुल रही है</h1>
+<div class="b"><i></i></div>
+<p id="m">कुछ पल रुकें, पेज अपने आप खुल जाएगा।</p>
+<a id="a" href="https://kirana-store-website-as38.onrender.com/" hidden>फिर से खोलें</a>
+<noscript><style>body>*{opacity:1!important}</style><a href="https://kirana-store-website-as38.onrender.com/">यहाँ दबाएँ</a></noscript>
+<script>
+// मुफ़्त सर्वर सोया हो तो पहले उसे जगाते हैं, जागते ही वही पेज खोलते हैं। पता और उसके आगे का हिस्सा वैसा ही रहता है।
+(function () {
+  var to = 'https://kirana-store-website-as38.onrender.com', url = to + location.pathname + location.search + location.hash, t0 = Date.now(), done = false
+  document.getElementById('a').href = url
+  setTimeout(function () { document.body.className = 'on' }, 700)
+  setTimeout(function () { document.getElementById('m').textContent = 'दुकान काफ़ी देर से बंद थी, इसलिए खुलने में करीब 1 मिनट लग सकता है।' }, 9000)
+  setTimeout(function () { document.getElementById('a').hidden = false }, 90000)
+  function open() { if (!done) { done = true; location.replace(url) } }
+  function knock() {
+    if (done) return
+    var i = new Image(), over = false, next = function () { if (!over) { over = true; clearTimeout(w); setTimeout(knock, 1500) } }, w = setTimeout(next, 25000)
+    i.onload = open; i.onerror = next; i.src = to + '/icon.png?jaago=' + Date.now()
+  }
+  knock()
+  addEventListener('pageshow', function (e) { if (e.persisted) { done = false; knock() } })
+})()
+</script>
+</body>
+</html>
