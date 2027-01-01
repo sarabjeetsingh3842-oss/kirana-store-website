@@ -55,3 +55,6 @@ create or replace view kirana_app.web_products as
 -- सामान पहुँचाने की फ़ोटो। proof = 0 मतलब नहीं है, वरना फ़ोटो का संस्करण। फ़ोटो APP/proof/<ऑर्डर id> पर है।
 alter table kirana_app.orders add column if not exists proof bigint not null default 0;
 create table if not exists kirana_app.proofs(ord text primary key references kirana_app.orders(id), type text not null, data bytea not null, at timestamptz not null default now());
+-- ग्राहक के फ़ोन या कंप्यूटर पर ऑर्डर की सूचना। वेबसाइट लिखती है, ऐप का सर्वर भेजता है।
+create table if not exists kirana_app.buyer_push(endpoint text primary key, ord text not null references kirana_app.orders(id) on delete cascade, sub jsonb not null, lang text not null default 'hi', at timestamptz not null default now());
+create index if not exists buyer_push_ord on kirana_app.buyer_push(ord);
