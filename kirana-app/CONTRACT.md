@@ -64,3 +64,6 @@ Every new line in a customer's ledger (`C.L`), from a device or from the payment
 
 ## Shop UPI ID
 When the owner saves a UPI ID in the shop settings, the app server creates the shop's `pay` row (kind `upi`), or updates its `vpa` if the kind is already `upi`. Any other kind is left alone. So the website shows the same UPI ID.
+
+## ऐप का वर्ज़न (2.7 से)
+हर दुकान का ऐप वही वर्ज़न चलाता है जो उसने "अपडेट" पेज से लगाया है। इसलिए सर्वर को पुराने ऐप (src/news.json के `min` तक) के साथ चलते रहना है। सर्वर का बदलाव पुराने ऐप को तोड़े तो `min` बढ़ाएँ, तब वह अपडेट अपने आप लगता है। हर रिलीज़ में news.json का `v` और `notes` बदलना ज़रूरी है।
