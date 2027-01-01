@@ -60,3 +60,42 @@ services:
         sync: false
       - key: ADMIN_SETUP # एडमिन के पहले लिंक के कोड का sha256, कोड खुद नहीं
         value: fae4d41ad2ca36fced1c2c124c0e6eae71ed806d98730c1382d58247752d0b4a
+
+  # याद रखने लायक तीन मुफ़्त पते। ये असली पते पर भेज देते हैं, पुराने लिंक भी चलते रहते हैं।
+  # पता (kirana-online-...) बदलना हो तो नया जोड़ें, पुराना न हटाएँ, वरना बाँटे हुए लिंक बंद हो जाएँगे।
+  - type: web
+    name: kirana-online-admin
+    runtime: static
+    buildCommand: echo ok
+    staticPublishPath: links
+    buildFilter:
+      paths:
+        - links/**
+    routes:
+      - type: redirect
+        source: /*
+        destination: https://kirana-app-fk0k.onrender.com/admin
+  - type: web
+    name: kirana-online-app
+    runtime: static
+    buildCommand: echo ok
+    staticPublishPath: links
+    buildFilter:
+      paths:
+        - links/**
+    routes:
+      - type: redirect
+        source: /*
+        destination: https://kirana-app-fk0k.onrender.com/*
+  - type: web
+    name: kirana-online-shop
+    runtime: static
+    buildCommand: echo ok
+    staticPublishPath: links
+    buildFilter:
+      paths:
+        - links/**
+    routes:
+      - type: redirect
+        source: /*
+        destination: https://kirana-store-website-as38.onrender.com/*
