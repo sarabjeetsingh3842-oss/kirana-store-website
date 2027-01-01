@@ -13,7 +13,7 @@ export async function wipe(q, ids) {
   if (!ids || ids.includes('main')) for (const t of ['ledger', 'purchases', 'orders', 'products', 'images', 'settings']) if (await has(t)) await q('delete from public.' + t)
   for (const t of ['customers', 'tickets']) if (await has(t)) await q(`delete from public.${t} where ${A}`, V)
   await q(`delete from kirana_app.proofs where ord in ${O}`, V); await q(`delete from kirana_app.buyer_push where ord in ${O}`, V)
-  for (const t of ['due_push', 'due_pay', 'push', 'pay', 'photos', 'staff_links', 'orders', 'devices', 'slugs', 'recs']) await q(`delete from kirana_app.${t} where ${A}`, V)
+  for (const t of ['due_push', 'due_pay', 'push', 'pay', 'photos', 'staff_links', 'lics', 'orders', 'devices', 'slugs', 'recs']) await q(`delete from kirana_app.${t} where ${A}`, V)
   await q('delete from kirana_app.shops where $1::text[] is null or id = any($1)', V)
   await q(`delete from kirana_app.conf where k like 'wa_hi:%' and ($1::text[] is null or substr(k, 7) = any($1))`, V)
   await q(`update kirana_app.conf set v = jsonb_set(v, '{shops}', coalesce((select jsonb_agg(x) from jsonb_array_elements_text(v->'shops') x where $1::text[] is not null and x <> all($1)), '[]')) where k = 'wa' and v ? 'shops'`, V)

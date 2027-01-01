@@ -72,3 +72,7 @@ When the owner saves a UPI ID in the shop settings, the app server creates the s
 - एडमिन `admin/wipe` (wipe.mjs) एक लेन-देन में दुकान की हर पंक्ति मिटाता है: kirana_app की सारी टेबल, और वेबसाइट की paylinks, buyer_orders, customers, tickets। **दुकान से जुड़ी नई टेबल बनाएँ तो उसे wipe.mjs में भी जोड़ें।**
 - पहली दुकान (main) मिटे तो conf में `cleared` लिखा जाता है, ताकि वेबसाइट उसे दोबारा न बनाए।
 - `kirana_app.gone` में मिटी दुकानों के डिवाइस की चाबी का sha256 रहता है। ऐसे डिवाइस को 401 और `gone: true` मिलता है।
+
+## लाइसेंस (ऐप 3.0)
+- `kirana_app.shops.lic` = दुकान का सॉफ्टवेयर कब तक चलेगा। null = कोई तारीख नहीं, कभी लॉक नहीं होता। इतिहास और OTP `kirana_app.lics` में।
+- तारीख निकलने पर दुकान के ऐप की हर माँग (sync, orders, join) 402 और `lic` लौटाती है, `unlock` {link, code} को छोड़कर। **वेबसाइट, ग्राहक के ऑर्डर और /u/ पेज इसे नहीं देखते, चलते रहते हैं।** ग्राहक का ऑर्डर `new` रहता है, जब तक दुकान खुलकर जवाब न दे।

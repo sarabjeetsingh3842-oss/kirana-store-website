@@ -74,3 +74,8 @@ create index if not exists due_push_c on kirana_app.due_push(shop, c);
 
 -- मिटाई हुई दुकानों के डिवाइस। सिर्फ़ उनकी चाबी का sha256, और कुछ नहीं।
 create table if not exists kirana_app.gone(tok text primary key, at timestamptz not null default now());
+
+-- लाइसेंस: lic = कब तक (null = कोई तारीख नहीं)। lic_f, lic_u = गलत OTP की गिनती और रोक। वेबसाइट इन्हें नहीं पढ़ती।
+alter table kirana_app.shops add column if not exists lic timestamptz, add column if not exists lic_f int not null default 0, add column if not exists lic_u timestamptz;
+create table if not exists kirana_app.lics(id bigserial primary key, shop text not null references kirana_app.shops(id) on delete cascade, m int not null, how text not null, code text, till timestamptz, at timestamptz not null default now(), used timestamptz);
+create unique index if not exists lics_open on kirana_app.lics(shop) where how = 'otp' and used is null;
