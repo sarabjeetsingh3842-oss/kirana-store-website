@@ -85,9 +85,21 @@ export function online({ Q, tx, Err, txt, device, limit }) {
 
   /* WhatsApp Business: एडमिन ने जोड़ा हो तभी संदेश अपने आप जाता है, वरना दुकानदार एक बार दबाकर भेजता है */
   const waConf = async () => (await Q(`select v from kirana_app.conf where k='wa'`))[0]?.v
+  const GRAPH = process.env.GRAPH ?? 'https://graph.facebook.com/v24.0'
+  const WAE = { 190: 'Token गलत है या उसका समय खत्म हो गया। Meta से नया token लेकर डालें।', 100: 'Phone number ID या token गलत है। दोनों Meta के API Setup पेज से दोबारा कॉपी करें।', 10: 'इस token को WhatsApp की इजाज़त नहीं है। token बनाते समय दोनों WhatsApp वाली permission चुनें।', 200: 'इस token को WhatsApp की इजाज़त नहीं है। token बनाते समय दोनों WhatsApp वाली permission चुनें।', 131030: 'यह नंबर Meta की To सूची में नहीं जुड़ा है। API Setup पेज पर इसे जोड़कर OTP से पक्का करें।' }
+  async function graph(path, token, body) {
+    const r = await fetch(`${GRAPH}/${path}`, { method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(20000), headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }).catch(() => { throw new Error('WhatsApp से जवाब नहीं आया। थोड़ी देर बाद फिर करें।') })
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(WAE[j.error?.code] ?? j.error?.message ?? 'WhatsApp ' + r.status); return j
+  }
+  /* फ्री ट्रायल: Meta का टेस्ट नंबर, चुनी हुई 5 तक दुकानें। दुकानदार "Hi" भेजे तो 24 घंटे सादा संदेश फ्री जाता है। ग्राहक को इससे नहीं जाता। */
+  async function waTrial(o) {
+    const c = await waConf(); if (!c?.trial || !KEY || !c.shops.includes(o.shop)) return false
+    try { await graph(c.id + '/messages', unseal(c.sec).token, { messaging_product: 'whatsapp', recipient_type: 'individual', to: '91' + o.ph, type: 'text', text: { body: `नया ऑनलाइन ऑर्डर ${o.no}\nग्राहक: ${o.name}\nसामान: ${o.c}\nरकम: ${money(o.total)}\n\nखोलकर स्वीकार करें:\n${LINK_APP}/s/${o.link}?o=${o.id}` } }); await Q(`delete from kirana_app.conf where k='wa_err'`); return true }
+    catch (e) { await Q(`insert into kirana_app.conf(k,v) values('wa_err',$1) on conflict(k) do update set v=excluded.v`, [{ at: Date.now(), ph: o.ph, m: e.message }]); throw e }
+  }
   async function waSend(ph, name, vals) {
-    const c = await waConf(); if (!c || !KEY) return false
-    const r = await fetch(`https://graph.facebook.com/v23.0/${c.id}/messages`, { method: 'POST', signal: AbortSignal.timeout(20000), headers: { Authorization: 'Bearer ' + unseal(c.sec).token, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: '91' + ph, type: 'template', template: { name, language: { code: 'hi' }, components: [{ type: 'body', parameters: vals.map(v => ({ type: 'text', text: String(v).replace(/\s+/g, ' ').slice(0, 300) || '-' })) }] } }) })
+    const c = await waConf(); if (!c || c.trial || !KEY) return false
+    const r = await fetch(`${GRAPH}/${c.id}/messages`, { method: 'POST', signal: AbortSignal.timeout(20000), headers: { Authorization: 'Bearer ' + unseal(c.sec).token, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: '91' + ph, type: 'template', template: { name, language: { code: 'hi' }, components: [{ type: 'body', parameters: vals.map(v => ({ type: 'text', text: String(v).replace(/\s+/g, ' ').slice(0, 300) || '-' })) }] } }) })
     if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error?.message ?? 'WhatsApp ' + r.status) } return true
   }
   const quiet = p => p.catch(e => { console.error('whatsapp', e.message); return false })
@@ -95,7 +107,7 @@ export function online({ Q, tx, Err, txt, device, limit }) {
   /** नया ऑर्डर: एक बार तुरंत, फिर 3 और 10 मिनट पर याद, जब तक दुकानदार जवाब न दे */
   async function ring(only) {
     const l = await Q(`update kirana_app.orders o set rung=rung+1, rung_at=now() from kirana_app.shops s where s.id=o.shop and s.active and o.status='new' and o.at > now() - interval '1 day' and (o.rung=0 or (o.rung=1 and o.rung_at < now() - interval '3 minutes') or (o.rung=2 and o.rung_at < now() - interval '7 minutes')) and ($1::text is null or o.id=$1) returning o.id, o.shop, o.no, o.name, o.total, o.rung, jsonb_array_length(o.items) c, s.link, s.ph`, [only ?? null])
-    await Promise.all(l.flatMap(o => [push(o.shop, { title: `नया ऑर्डर ${money(o.total)}`, body: `${o.name}, ${o.c} सामान। दबाकर स्वीकार करें।`, url: `/s/${o.link}?o=${o.id}`, tag: 'o' + o.id }).catch(e => console.error('push', e.message)), ...(o.rung === 1 ? [quiet(waSend(o.ph, 'kirana_new_order', [o.no, o.name, money(o.total)]))] : [])]))
+    await Promise.all(l.flatMap(o => [push(o.shop, { title: `नया ऑर्डर ${money(o.total)}`, body: `${o.name}, ${o.c} सामान। दबाकर स्वीकार करें।`, url: `/s/${o.link}?o=${o.id}`, tag: 'o' + o.id }).catch(e => console.error('push', e.message)), ...(o.rung === 1 ? [quiet(waSend(o.ph, 'kirana_new_order', [o.no, o.name, money(o.total)])), quiet(waTrial(o))] : [])]))
   }
   /** पेमेंट या पेमेंट का नंबर आया: हर बदलाव पर एक बार सूचना */
   async function payNote(id) {
@@ -147,6 +159,12 @@ export function online({ Q, tx, Err, txt, device, limit }) {
       let sent = false; if (to === 'accepted') { const [s] = await Q('select n from kirana_app.shops where id=$1', [d.shop]); sent = await quiet(waSend(o.ph, 'kirana_order_accepted', [s.n, o.no, money(o.total), `${LINK}/o/${o.id}`])) }
       return { order: out(o), sent }
     },
+    /** WhatsApp फ्री ट्रायल: यह दुकान चुनी है या नहीं, और "Hi" आखिरी बार कब भेजा */
+    async wahi(b, req) {
+      const d = await device(req), c = await waConf(); if (!c?.trial || !c.shops.includes(d.shop) || d.staff) return { on: false }
+      if (b.hi) await Q(`insert into kirana_app.conf(k,v) values($1,$2) on conflict(k) do update set v=excluded.v`, ['wa_hi:' + d.shop, { at: Date.now() }])
+      return { on: true, num: c.num, hi: (await Q('select v from kirana_app.conf where k=$1', ['wa_hi:' + d.shop]))[0]?.v.at ?? 0 }
+    },
     async push(b, req) {
       const d = await may(req, 'ord'); if (!b.sub) return { key: (await keys()).publicKey }
       const e = String(b.sub.endpoint ?? ''), k = b.sub.keys ?? {}; need(e.length < 1000 && URL.canParse(e) && new URL(e).protocol === 'https:' && HOSTS.test(new URL(e).hostname) && /^[\w-]{80,100}={0,2}$/.test(k.p256dh) && /^[\w-]{20,30}={0,2}$/.test(k.auth), 'सूचना चालू नहीं हुई')
@@ -178,10 +196,14 @@ export function online({ Q, tx, Err, txt, device, limit }) {
       const c = Object.fromEntries((await Q(`select k, v from kirana_app.conf where k in ('domain','google')`)).map(x => [x.k, x.v])); return { base: c.domain?.base ?? '', google: c.google?.client_id ?? '', site: SITE }
     },
     async wa(b) {
-      if (b.off) { await Q(`delete from kirana_app.conf where k='wa'`); return { on: false } } const c = await waConf()
-      if (b.test) { const p = String(b.test).replace(/\D/g, '').slice(-10); need(/^[6-9]\d{9}$/.test(p), '10 अंक का नंबर लिखें'); need(c, 'पहले सेव करें'); try { await waSend(p, 'kirana_new_order', [1, 'जाँच', '₹1']) } catch (e) { throw new Err(400, 'WhatsApp ने मना किया: ' + e.message) } return { on: true } }
-      if (b.set) { need(KEY, 'सर्वर में PAY_KEY नहीं है', 503); const id = String(b.set.id ?? '').replace(/\D/g, ''), t = String(b.set.token ?? '').trim(); need(id.length >= 8, 'Phone number ID सिर्फ़ अंकों में होता है'); need(t.length > 50 || c, 'Access token पूरा डालें'); await Q(`insert into kirana_app.conf(k,v) values('wa',$1) on conflict(k) do update set v=excluded.v`, [{ id, sec: t ? seal({ token: t }) : c.sec }]); return { on: true, id } }
-      return { on: !!c, id: c?.id ?? '' }
+      if (b.off) { await Q(`delete from kirana_app.conf where k in ('wa','wa_err')`); return { on: false } } const c = await waConf()
+      const view = async v => { const r = await Q(`select k, v from kirana_app.conf where k='wa_err' or k like 'wa_hi:%'`); return { on: !!v, id: v?.id ?? '', trial: !!v?.trial, num: v?.num ?? '', shops: v?.shops ?? [], err: r.find(x => x.k === 'wa_err')?.v ?? null, hi: Object.fromEntries(r.filter(x => x.k !== 'wa_err').map(x => [x.k.slice(6), x.v.at])) } }
+      if (b.test) { const p = String(b.test).replace(/\D/g, '').slice(-10); need(/^[6-9]\d{9}$/.test(p), '10 अंक का नंबर लिखें'); need(c, 'पहले सेव करें'); try { if (c.trial) await graph(c.id + '/messages', unseal(c.sec).token, { messaging_product: 'whatsapp', to: '91' + p, type: 'template', template: { name: 'hello_world', language: { code: 'en_US' } } }); else await waSend(p, 'kirana_new_order', [1, 'जाँच', '₹1']) } catch (e) { throw new Err(400, 'WhatsApp ने मना किया: ' + e.message) } return { on: true } }
+      if (b.set) { need(KEY, 'सर्वर में PAY_KEY नहीं है', 503); const id = String(b.set.id ?? '').replace(/\D/g, ''), t = String(b.set.token ?? '').trim(); need(id.length >= 8, 'Phone number ID सिर्फ़ अंकों में होता है'); need(t.length > 50 || !t && c, 'Access token पूरा डालें')
+        const trial = b.set.trial === true, pick = [...new Set((Array.isArray(b.set.shops) ? b.set.shops : []).map(String))]; if (trial) { need(pick.length, 'कम से कम एक दुकान चुनें'); need(pick.length <= 5, 'फ्री ट्रायल में 5 तक दुकानें चुन सकते हैं'); need((await Q('select 1 from kirana_app.shops where id = any($1)', [pick])).length === pick.length, 'यह दुकान नहीं मिली', 404) }
+        let num = ''; try { num = String((await graph(id + '?fields=display_phone_number', t || unseal(c.sec).token)).display_phone_number ?? '').replace(/\D/g, '') } catch (e) { throw new Err(400, e.message) } need(!trial || num, 'इस ID का नंबर नहीं मिला')
+        const v = { id, sec: t ? seal({ token: t }) : c.sec, num, ...(trial ? { trial, shops: pick } : {}) }; await Q(`delete from kirana_app.conf where k='wa_err'`); await Q(`insert into kirana_app.conf(k,v) values('wa',$1) on conflict(k) do update set v=excluded.v`, [v]); return view(v) }
+      return view(c)
     },
   }
   const photo = async (shop, p) => (await Q('select type, data, v from kirana_app.photos where shop=$1 and p=$2', [shop, p]))[0]

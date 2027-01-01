@@ -7,7 +7,7 @@ import pg from 'pg'
 const PORT = 4567, B = `http://127.0.0.1:${PORT}`, CODE = 'test-setup-code-123456'; let p, ck = ''
 const call = async (path, b = {}, h = {}) => { const r = await fetch(B + '/api/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: ck, 'X-Forwarded-For': Math.random() + '', ...h }, body: JSON.stringify(b) }); const c = r.headers.get('set-cookie'); if (c) ck = c.split(';')[0]; return { s: r.status, ...(await r.json()) } }
 const au = t => ({ Authorization: 'Bearer ' + t }), prod = (id, st) => ({ s: 'P', id, k: 'n', d: { id, n: id, st } })
-before(async () => { p = spawn('node', ['server.mjs'], { env: { ...process.env, PORT, ADMIN_SETUP: createHash('sha256').update(CODE).digest('hex'), INSECURE: '1', PAY_KEY: 'jaanch', ADMIN_ME: JSON.stringify({ firm: 'नमूना फर्म', n: 'नमूना', ph: '+91 90000 00001' }), SITE_URL: 'https://site.test' }, stdio: 'inherit' }); for (let i = 0; i < 50; i++) { try { if ((await fetch(B + '/healthz')).ok) return } catch { } await new Promise(r => setTimeout(r, 100)) } throw new Error('नहीं चला') })
+before(async () => { p = spawn('node', ['server.mjs'], { env: { ...process.env, PORT, ADMIN_SETUP: createHash('sha256').update(CODE).digest('hex'), INSECURE: '1', PAY_KEY: 'jaanch', ADMIN_ME: JSON.stringify({ firm: 'नमूना फर्म', n: 'नमूना', ph: '+91 90000 00001' }), SITE_URL: 'https://site.test', LINK_APP: 'https://app.test', GRAPH: 'http://127.0.0.1:4699' }, stdio: 'inherit' }); for (let i = 0; i < 50; i++) { try { if ((await fetch(B + '/healthz')).ok) return } catch { } await new Promise(r => setTimeout(r, 100)) } throw new Error('नहीं चला') })
 after(() => p.kill())
 let A, Z, a, a2, z
 test('एडमिन', async () => {
@@ -109,4 +109,20 @@ test('कर्मचारी: अपने लिंक और PIN से, स
 test('एडमिन की अपनी जानकारी सिर्फ़ एडमिन को', async () => {
   const m = await call('admin/me'); assert.equal(m.firm, 'नमूना फर्म'); assert.equal(m.ph, '9000000001'); assert.equal((await call('admin/me', {}, { Cookie: 'x=1' })).s, 401); assert.ok(!JSON.stringify(await call('admin/state', {}, { Cookie: 'x=1' })).includes('नमूना'))
   assert.equal((await call('admin/me', { set: { n: 'अ', ph: '123' } })).s, 400); await call('admin/me', { set: { ...m, firm: 'नई फर्म' } }); assert.equal((await call('admin/me')).firm, 'नई फर्म')
+})
+
+test('WhatsApp फ्री ट्रायल: चुनी दुकान को ऑर्डर, दूसरी और ग्राहक को नहीं', async () => {
+  const { createServer } = await import('node:http'); const got = []; const g = createServer((r, w) => { let b = ''; r.on('data', x => b += x).on('end', () => { const t = r.headers.authorization, j = b && JSON.parse(b); got.push([r.url, j]); const e = !t.includes('T'.repeat(60)) ? 190 : j?.to === '919000000009' ? 131030 : 0; w.writeHead(e ? 400 : 200, { 'Content-Type': 'application/json' }).end(JSON.stringify(e ? { error: { code: e, message: 'x' } } : r.method === 'GET' ? { display_phone_number: '+1 555-010-2030', id: '1' } : { messages: [{ id: 'm' }] })) }) }).listen(4699)
+  try {
+    await call('admin/login', { pw: 'dukaan2027' }); const A = (await call('admin/add', { n: 'ट्रायल', ph: '9876543230' })).shop, Z = (await call('admin/add', { n: 'बिना ट्रायल', ph: '9876543231' })).shop, a = await call('join', { link: A.link, pin: 'dukaan48' }), z = await call('join', { link: Z.link, pin: 'dukaan48' }); await call('sync', { cur: 0, ops: [{ n: 1, ch: [prod('p2', 5)] }] }, au(a.tok)); const K = 'T'.repeat(60), set = x => call('admin/wa', { set: { id: '123456789012', token: K, trial: true, shops: [A.id], ...x } })
+    assert.equal((await set({ shops: [] })).s, 400); assert.equal((await set({ shops: ['a', 'b', 'c', 'd', 'e', 'f'] })).s, 400); assert.match((await set({ token: 'x'.repeat(60) })).err ?? '', /Token/)
+    const v = await set({}); assert.equal(v.num, '15550102030'); assert.ok(!JSON.stringify(v).includes('TTTT')); assert.ok(!JSON.stringify(await q("select v from kirana_app.conf where k='wa'")).includes('TTTT'))
+    assert.equal((await call('wahi', {}, au(z.tok))).on, false); assert.equal((await call('wahi', {})).s, 401); assert.equal((await call('wahi', {}, au(a.tok))).hi, 0); assert.ok((await call('wahi', { hi: true }, au(a.tok))).hi > 0); assert.ok((await call('admin/wa')).hi[A.id] > 0)
+    const mk = (id, shop, no) => q(`insert into kirana_app.orders(id,shop,no,name,ph,mode,pay,items,sub,ship,total) values($1,$2,$3,'राम','9811111111','delivery','cod','[{"id":"p2","n":"p2","u":"नग","q":1,"r":10,"amt":10}]',10,0,10)`, [id, shop, no]); got.length = 0
+    await mk('order-trial-1', A.id, 71); await mk('order-trial-2', Z.id, 72); await call('ring', { id: 'order-trial-1' }); await call('ring', { id: 'order-trial-2' }); for (let i = 0; i < 30 && !got.length; i++) await new Promise(r => setTimeout(r, 50)); await new Promise(r => setTimeout(r, 150))
+    assert.equal(got.length, 1); assert.equal(got[0][1].type, 'text'); assert.equal(got[0][1].to, '919876543230'); assert.match(got[0][1].text.body, /71[\s\S]*राम[\s\S]*https:\/\/app\.test\/s\/.*o=order-trial-1/)
+    const n = got.length; const r = await call('order', { id: 'order-trial-1', to: 'accepted' }, au(a.tok)); assert.equal(r.s, 200); assert.equal(r.sent, false); assert.equal(got.length, n)
+    assert.equal((await call('admin/wa', { test: '9811111111' })).s, 200); assert.equal(got.at(-1)[1].template.name, 'hello_world'); assert.match((await call('admin/wa', { test: '9000000009' })).err ?? '', /To सूची/)
+    assert.equal((await call('admin/wa', { off: true })).on, false); assert.equal((await call('wahi', {}, au(a.tok))).on, false)
+  } finally { g.close() }
 })

@@ -48,3 +48,6 @@ Shop site, order and app links sent to people use LINK_SITE and LINK_APP (addres
 
 ## Env
 `SITE_URL`, `APP_URL`, `PAY_KEY` (Render env group, generated) on both services.
+
+## WhatsApp free trial (app side only)
+`conf` key `wa` with `trial: true` = Meta's test number: `{id, sec, num, trial, shops}` (up to 5 shop ids). A sends a plain text about a new order to those shops' own WhatsApp; it is delivered only within 24 hours after that shop wrote to the number ("Hi" button in the app, time in `conf` `wa_hi:<shop>`). Nothing goes to customers in a trial. Last failure: `conf` `wa_err`.
