@@ -1,129 +1,118 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { openDb } from '../server/db.js'
-import { createApp, seed } from '../server/app.js'
-import * as csv from '../server/csv.js'
+import fs from 'node:fs'
+process.env.PAY_KEY = 'test-key'
+const { openDb } = await import('../server/db.js'), { createApp } = await import('../server/app.js'), { seed } = await import('../server/seed.js'), { seal } = await import('../server/pay.js'), csv = await import('../server/csv.js')
 
-const db = await openDb({ url: process.env.TEST_DATABASE_URL || '', dir: '' })
-if (process.env.TEST_DATABASE_URL) await db.q('drop schema public cascade; create schema public').then(async () => { await db.close() })
-const D = process.env.TEST_DATABASE_URL ? await openDb({ url: process.env.TEST_DATABASE_URL }) : db
+const url = process.env.TEST_DATABASE_URL
+if (url) { const d = await openDb({ url }); await d.q('drop schema public cascade'); await d.q('drop schema kirana_app cascade'); await d.q('create schema public'); await d.close() }
+const D = await openDb({ url, dir: '' }), q = D.q
 await seed(D)
-const srv = createApp({ db: D, adminPassword: 'owner-pass-1' }).listen(0)
-await new Promise(r => srv.on('listening', r))
+// नकली गेटवे और सॉफ्टवेयर
+const sent = []; let paid = false
+const fake = async (u, o = {}) => {
+  sent.push([String(u), o]); const ok = j => new Response(JSON.stringify(j), { status: 200 })
+  if (/razorpay\.com\/v1\/payment_links$/.test(u)) return ok({ id: 'plink_1' + sent.length, short_url: 'https://rzp.io/i/x', status: 'created' })
+  if (/razorpay/.test(u)) return ok({ id: 'plink_1', status: paid ? 'paid' : 'created', amount_paid: paid ? 1e7 : 0, payments: paid ? [{ payment_id: 'pay_9' }] : null })
+  if (/cashfree\.com\/pg\/links$/.test(u)) return ok({ link_id: JSON.parse(o.body).link_id, link_url: 'https://payments.cashfree.com/links/x' })
+  if (/cashfree/.test(u)) return ok({ link_id: 'x', cf_link_id: 77, link_status: paid ? 'PAID' : 'ACTIVE', link_amount_paid: paid ? '100000' : '0' })
+  return ok({})
+}
+const srv = createApp({ db: D, appUrl: 'https://app.test', fetch: fake }).listen(0); await new Promise(r => srv.on('listening', r))
 const base = `http://127.0.0.1:${srv.address().port}`
 test.after(async () => { srv.closeAllConnections(); srv.close(); await D.close() })
-const client = () => { let ck = ''; return async (p, b, o = {}) => { const r = await fetch(base + p, { method: b ? 'POST' : 'GET', ...o, headers: { 'Content-Type': 'application/json', cookie: ck, ...o.headers }, body: o.raw ?? (b && (typeof b === 'string' ? b : JSON.stringify(b))) }); const s = r.headers.get('set-cookie'); if (s) ck = s.split(';')[0]; const t = await r.text(); let j; try { j = JSON.parse(t) } catch { j = t } return { s: r.status, b: j } } }
-const admin = client(), guest = client(), user = client()
-const form = { name: 'सीता', mobile: '+91 98765 43210', mode: 'delivery', pay: 'cod', address: 'मकान 12, गली 3, करोल बाग', pin: '110005' }
-const stock = async id => (await D.q('select stock from products where id=$1', [id]))[0].stock
+const client = (at = '') => { const jar = {}; return async (p, b, o = {}) => { const r = await fetch(base + at + p, { method: b ? 'POST' : 'GET', redirect: 'manual', ...o, headers: { ...(b ? { 'Content-Type': 'application/json' } : {}), cookie: Object.entries(jar).map(x => x.join('=')).join('; '), ...o.headers }, body: b && JSON.stringify(b) }); for (const s of r.headers.getSetCookie()) { const [k, v] = s.split(';')[0].split('='); jar[k] = v } const t = await r.text(); let j; try { j = JSON.parse(t) } catch { j = t } return { s: r.status, b: j, h: r.headers, jar } } }
 
-test('दुकान बंद हो तो ऑर्डर नहीं', async () => {
-  const d = (await guest('/api/shop')).b
-  assert.ok(d.products.length > 100); assert.ok(!('buy' in d.products[0])); assert.ok(!Object.keys(d.shop).some(k => k[0] === '_'))
-  assert.equal((await guest('/api/orders', { ...form, items: [{ id: 'an01', q: 1 }] })).s, 403)
+// दूसरी दुकान, जैसे सॉफ्टवेयर का एडमिन जोड़ता है
+await q("insert into kirana_app.shops(id,n,ph,ad,link,slug,web) values('s2','शर्मा किराना','9811100022','सदर बाज़ार','link2','sharma','{\"minOrder\":50,\"fee\":20}')")
+await q("insert into kirana_app.slugs values('sharma','s2'),('purana','s2')")
+const item = (id, n, u, sell, st, x = {}) => q("insert into kirana_app.recs values('s2','P',$1,$2,1)", [id, JSON.stringify({ id, n, al: 'maggi noodles', u, cat: 'नाश्ता', sell, mrp: sell + 2, buy: 1, st, ic: 'pack', co: '#f2c200', ...x })])
+await item('m', 'मैगी नूडल्स', 'पैकेट', 14, 5); await item('dal', 'अरहर दाल', 'किलो', 160, 3); await item('bina', 'बिना भाव', 'नग', 0, 9); await item('chhupa', 'छुपा हुआ', 'नग', 10, 9, { hide: true })
+const A = client(), B = client('/d/sharma'), form = { name: 'सीता', mobile: '+91 98765 43210', mode: 'delivery', pay: 'cod', address: 'मकान 12, गली 3, करोल बाग', pin: '110005' }
+const left = async (c, id) => (await c('/api/shop')).b.products.find(p => p.id === id)?.left
+const pay = (kind, cfg, sec) => q("insert into kirana_app.pay values('s2',$1,$2,$3) on conflict(shop) do update set kind=$1,cfg=$2,sec=$3", [kind, JSON.stringify(cfg), sec ? seal(sec) : ''])
+
+test('हर दुकान का अपना नाम, सामान और लिंक', async () => {
+  const a = (await A('/api/shop')).b, b = (await B('/api/shop')).b
+  assert.equal(a.products.length > 100, true); assert.equal(b.shop.name, 'शर्मा किराना'); assert.equal(b.shop.whatsapp, '9811100022')
+  assert.deepEqual(b.products.map(p => p.id), ['dal', 'm']); assert.ok(!JSON.stringify(b).includes('"buy"')); assert.equal(b.products[1].en, 'Maggi Noodles')
+  const r = await client('/d/purana')('/cart'); assert.equal(r.s, 302); assert.equal(r.h.get('location'), '/d/sharma/cart')
+  assert.equal((await client('/d/nahi')('/')).s, 404); assert.equal((await client('/d/nahi')('/api/shop')).s, 404)
+  const html = (await B('/')).b; assert.ok(html.includes('शर्मा किराना')); assert.ok(html.includes('/d/sharma/manifest.webmanifest'))
 })
-test('एडमिन बिना पासवर्ड नहीं खुलता', async () => {
-  for (const p of ['home', 'orders', 'products', 'customers', 'purchases', 'products.csv', 'backup.json']) assert.equal((await guest('/api/admin/' + p)).s, 401, p)
-  assert.equal((await guest('/api/admin/settings', { open: true })).s, 401)
-  assert.equal((await guest('/api/admin/login', { password: 'galat' })).s, 401)
-  assert.equal((await admin('/api/admin/login', { password: 'owner-pass-1' })).s, 200)
+test('एडमिन सिर्फ़ सॉफ्टवेयर में, वेबसाइट पर मालिक का कोई दरवाज़ा नहीं', async () => {
+  const r = await A('/admin'); assert.equal(r.s, 302); assert.equal(r.h.get('location'), 'https://app.test/admin')
+  for (const p of ['home', 'orders', 'products']) assert.equal((await A('/api/admin/' + p)).s, 404)
 })
-test('दुकान WhatsApp नंबर के बिना चालू नहीं होती', async () => {
-  assert.equal((await admin('/api/admin/settings', { open: true })).s, 400)
-  assert.equal((await admin('/api/admin/settings', { open: true, whatsapp: '9811122233', upi: 'shop@okaxis' })).b.shop.open, true)
+test('बंद दुकान ऑर्डर नहीं लेती', async () => {
+  assert.equal((await A('/api/orders', { ...form, items: [{ id: 'an01', q: 1 }] })).b.error, 'e_closed')
+  await q("update kirana_app.shops set active=false where id='s2'"); assert.equal((await B('/api/orders', { ...form, items: [{ id: 'm', q: 4 }] })).s, 403); await q("update kirana_app.shops set active=true where id='s2'")
 })
-test('ऑर्डर: भाव सर्वर का, स्टॉक घटता है, रद्द पर लौटता है', async () => {
-  const before = await stock('an01'), r = await guest('/api/orders', { ...form, items: [{ id: 'an01', q: 2, price: 1 }, { id: 'an16', q: .75 }] })
-  assert.equal(r.s, 201); assert.equal(r.b.order.sub, 265 * 2 + 39); assert.equal(r.b.order.ship, 0); assert.equal(r.b.order.mobile, '9876543210')
-  assert.ok(!JSON.stringify(r.b).includes('"buy"')); assert.equal(await stock('an01'), before - 2)
-  assert.equal((await guest('/api/orders/' + r.b.order.token)).b.order.id, r.b.order.id)
-  assert.equal((await guest('/api/orders/' + r.b.order.id)).s, 404)
-  assert.equal((await guest(`/api/orders/${r.b.order.token}/cancel`, {})).b.order.status, 'cancelled')
-  assert.equal(await stock('an01'), before)
-  assert.equal((await guest(`/api/orders/${r.b.order.token}/cancel`, {})).s, 409); assert.equal(await stock('an01'), before)
+test('ऑर्डर उसी दुकान का, भाव सर्वर का, सॉफ्टवेयर को खबर, रद्द पर सामान वापस', async () => {
+  sent.length = 0; const r = await B('/api/orders', { ...form, lang: 'ta', items: [{ id: 'm', q: 4, price: 1 }] }), o = r.b.order
+  assert.equal(r.s, 201); assert.equal(o.no, 1); assert.equal(o.sub, 56); assert.equal(o.ship, 20); assert.equal(o.total, 76); assert.equal(o.status, 'new')
+  const [row] = await q('select * from kirana_app.orders where id=$1', [o.id]); assert.equal(row.shop, 's2'); assert.equal(row.ph, '9876543210'); assert.equal(row.lang, 'ta'); assert.deepEqual(row.items[0], { id: 'm', n: 'मैगी नूडल्स', u: 'पैकेट', q: 4, r: 14, mrp: 16, gst: 0, amt: 56 })
+  assert.equal(sent[0][0], 'https://app.test/api/ring'); assert.equal(JSON.parse(sent[0][1].body).id, o.id)
+  assert.equal(await left(B, 'm'), 1); assert.equal((await B('/api/orders', { ...form, items: [{ id: 'm', q: 4 }] })).b.error, 'e_left')
+  assert.equal((await A('/api/orders/' + o.id)).s, 404, 'दूसरी दुकान के पते से नहीं दिखता'); assert.equal((await A('/o/' + o.id)).h.get('location'), '/d/sharma/o/' + o.id)
+  assert.equal((await B(`/api/orders/${o.id}/cancel`, {})).b.order.status, 'cancelled'); assert.equal(await left(B, 'm'), 5); assert.equal((await B(`/api/orders/${o.id}/cancel`, {})).s, 409)
 })
-test('गलत ऑर्डर रुकते हैं और स्टॉक नहीं बिगड़ता', async () => {
-  const before = await stock('an01'), bad = async (x, s = 400) => assert.equal((await guest('/api/orders', { ...form, items: [{ id: 'an01', q: 1 }], ...x })).s, s, JSON.stringify(x))
-  await bad({ items: [{ id: 'an01', q: 1.5 }] }); await bad({ items: [{ id: 'an01', q: -1 }] }); await bad({ items: [{ id: 'an01', q: 1 }, { id: 'an01', q: 1 }] })
-  await bad({ items: [{ id: 'an01', q: 51 }] }, 409); await bad({ items: [{ id: 'an01', q: 1 }, { id: 'nahi', q: 1 }] }, 409)
-  await bad({ items: [] }); await bad({ mobile: '12345' }); await bad({ address: '' }); await bad({ pin: '12' }); await bad({ total: 5 }, 409); await bad({ pay: 'khata' }, 403); await bad({ pay: 'free' })
-  await bad({ items: [{ id: 'na01', q: 1 }] })
-  assert.equal(await stock('an01'), before)
-  await admin('/api/admin/settings', { pins: '110001' }); await bad({}); await admin('/api/admin/settings', { pins: '' })
+test('गलत ऑर्डर रुकते हैं', async () => {
+  const bad = async (x, e) => assert.equal((await B('/api/orders', { ...form, items: [{ id: 'm', q: 4 }], ...x })).b.error, e)
+  await bad({ items: [{ id: 'm', q: 1.5 }] }, 'e_qty'); await bad({ items: [{ id: 'm', q: -1 }] }, 'e_qty'); await bad({ items: [{ id: 'm', q: 1 }, { id: 'm', q: 1 }] }, 'e_qty'); await bad({ items: [] }, 'e_empty'); await bad({ items: [{ id: 'an01', q: 1 }] }, 'e_gone'); await bad({ items: [{ id: 'chhupa', q: 5 }] }, 'e_gone'); await bad({ items: [{ id: 'bina', q: 1 }] }, 'e_gone')
+  await bad({ mobile: '12345' }, 'e_mobile'); await bad({ address: '' }, 'e_address'); await bad({ pin: '12' }, 'e_pin'); await bad({ total: 5 }, 'e_price'); await bad({ pay: 'online' }, 'e_pay'); await bad({ items: [{ id: 'm', q: 1 }] }, 'e_min')
+  assert.equal((await B('/api/orders', form, { headers: { origin: 'https://evil.test' } })).s, 403); assert.equal(await left(B, 'm'), 5)
 })
 test('आखिरी सामान दो लोगों को नहीं बिकता', async () => {
-  await admin('/api/admin/products/quick', { rows: [{ id: 'an02', stock: 1 }] })
-  const r = await Promise.all([1, 2, 3].map(() => guest('/api/orders', { ...form, items: [{ id: 'an02', q: 1 }] })))
-  assert.deepEqual(r.map(x => x.s).sort(), [201, 409, 409]); assert.equal(await stock('an02'), 0)
+  const r = await Promise.all([1, 2, 3].map(() => B('/api/orders', { ...form, items: [{ id: 'm', q: 5 }] }))); assert.deepEqual(r.map(x => x.s).sort(), [201, 409, 409])
+  await q("update kirana_app.orders set status='rejected', why='बंद है' where status='new'"); const o = (await B('/api/orders/' + r.find(x => x.s === 201).b.order.id)).b.order; assert.equal(o.status, 'rejected'); assert.equal(o.why, 'बंद है'); assert.equal(await left(B, 'm'), 5)
 })
-test('डिलीवरी के पैसे और UPI', async () => {
-  const { order: o } = (await guest('/api/orders', { ...form, pay: 'upi', items: [{ id: 'an04', q: 1 }] })).b
-  assert.equal(o.total, 149 + 30)
-  const svg = await fetch(`${base}/api/orders/${o.token}/upi.svg`); assert.match(await svg.text(), /<svg/)
-  assert.equal((await guest(`/api/orders/${o.token}/utr`, { utr: '412345678901' })).b.order.utr, '412345678901')
-  assert.equal((await admin(`/api/admin/orders/${o.id}/paid`, { paid: true })).b.order.paid, true)
-  assert.equal((await admin(`/api/admin/orders/${o.id}/status`, { to: 'done' })).s, 409)
-  for (const to of ['packed', 'out', 'done']) assert.equal((await admin(`/api/admin/orders/${o.id}/status`, { to })).b.order.status, to)
+const place = async items => (await B('/api/orders', { ...form, pay: 'online', items: items || [{ id: 'dal', q: .5 }] })).b.order
+const accept = id => q("update kirana_app.orders set status='accepted' where id=$1", [id])
+for (const [kind, cfg, sec] of [['razorpay', { key_id: 'rzp_1' }, { key_secret: 'gupt-1' }], ['cashfree', { app_id: 'cf_1', test: true }, { secret: 'gupt-1' }]]) test(`${kind}: मंज़ूरी के बाद ही पेमेंट, पैसा गेटवे के कहने पर ही पक्का`, async () => {
+  paid = false; await pay(kind, cfg, sec); const o = await place(); assert.equal(o.due, null); assert.equal((await B(`/api/orders/${o.id}/pay`, {})).s, 409)
+  await accept(o.id); const g = (await B('/api/orders/' + o.id)).b.order; assert.deepEqual(g.due, { kind })
+  const r = await B(`/api/orders/${o.id}/pay`, {}); assert.match(r.b.url, /^https:/); const n = sent.length; await B(`/api/orders/${o.id}/pay`, {}); assert.equal(sent.length, n, 'दूसरी बार वही लिंक')
+  const mk = sent.findLast(x => /links$/.test(x[0])); if (kind === 'razorpay') { assert.equal(JSON.parse(mk[1].body).amount, 10000); assert.equal(mk[1].headers.Authorization, 'Basic ' + Buffer.from('rzp_1:gupt-1').toString('base64')) } else { assert.match(mk[0], /sandbox/); assert.equal(JSON.parse(mk[1].body).link_amount, 100) }
+  assert.equal((await B('/api/orders/' + o.id)).b.order.paid, false); await new Promise(r => setTimeout(r, 4100)); paid = true
+  const f = await B('/api/orders/' + o.id); assert.equal(f.b.order.paid, true); assert.equal(f.b.order.due, null); assert.ok(!JSON.stringify([g, r.b, f.b]).includes('gupt'))
+  const [row] = await q('select paid,pay_how,pay_ref,paid_at from kirana_app.orders where id=$1', [o.id]); assert.equal(row.pay_how, kind); assert.ok(row.pay_ref && row.paid_at)
 })
-test('ग्राहक खाता और उधार', async () => {
-  assert.equal((await user('/api/join', { name: 'राम', mobile: '9000000001', password: 'abc' })).s, 400)
-  assert.equal((await user('/api/join', { name: 'राम', mobile: '9000000001', password: 'ram-123' })).s, 200)
-  assert.equal((await guest('/api/join', { name: 'चोर', mobile: '9000000001', password: 'chor-123' })).s, 409)
-  assert.equal((await guest('/api/login', { mobile: '9000000001', password: 'galat' })).s, 401)
-  const c = (await admin('/api/admin/customers')).b.customers.find(x => x.mobile === '9000000001')
-  await admin('/api/admin/customers', { ...c, credit: true, credit_limit: 500 })
-  const o = { ...form, mode: 'pickup', pay: 'khata', items: [{ id: 'an01', q: 1 }] }
-  const a = await user('/api/orders', o); assert.equal(a.s, 201)
-  assert.equal((await user('/api/orders', o)).s, 409)
-  assert.equal((await user('/api/me')).b.me.due, 265)
-  await admin(`/api/admin/customers/${c.id}/ledger`, { amount: 100, kind: 'got' }); assert.equal((await user('/api/me')).b.me.due, 165)
-  await admin(`/api/admin/orders/${a.b.order.id}/status`, { to: 'cancelled' }); assert.equal((await user('/api/me')).b.me.due, -100)
-  const { password } = (await admin(`/api/admin/customers/${c.id}/password`, {})).b
-  assert.equal((await user('/api/me')).s, 401); assert.equal((await user('/api/login', { mobile: '9000000001', password })).s, 200)
+test('UPI और अपना लिंक: दुकान हाथ से पक्का करती है', async () => {
+  await pay('upi', { vpa: 'dukan@okaxis', name: 'शर्मा' }); const o = await place(); await accept(o.id); const g = (await B('/api/orders/' + o.id)).b.order; assert.match(g.due.url, /^upi:\/\/pay\?pa=dukan%40okaxis.*am=100\.00/); assert.match((await B(`/api/orders/${o.id}/upi.svg`)).b, /<svg/)
+  assert.equal((await B(`/api/orders/${o.id}/ref`, { ref: '12' })).s, 400); const r = (await B(`/api/orders/${o.id}/ref`, { ref: '4321 5678 9012' })).b.order; assert.equal(r.ref, '432156789012'); assert.equal(r.paid, false)
+  await pay('link', { url: 'https://pages.test/pay?a={amount}&o={order}' }); assert.match((await B(`/api/orders/${o.id}/pay`, {})).b.url, /a=100\.00&o=\d+$/); await pay('link', { url: 'javascript:alert(1)' }); assert.equal((await B('/api/shop')).b.shop.online, false)
+  await q("delete from kirana_app.pay where shop='s2'"); await q("insert into kirana_app.pay values('','upi','{\"vpa\":\"admin@ybl\"}')"); assert.equal((await B('/api/shop')).b.shop.online, true); await q("insert into kirana_app.pay values('s2','off')"); assert.equal((await B('/api/shop')).b.shop.online, false); await q("delete from kirana_app.pay")
 })
-test('खरीद से स्टॉक बढ़ता है', async () => {
-  const before = await stock('na01'), r = await admin('/api/admin/purchases', { supplier: 'थोक वाला', items: [{ id: 'na01', q: 24, rate: 12.25 }], paid: 100 })
-  assert.equal(r.b.purchase.total, 294); assert.equal(await stock('na01'), before + 24)
-  assert.equal((await admin(`/api/admin/purchases/${r.b.purchase.id}/pay`, { amount: 200 })).s, 400); assert.equal((await admin(`/api/admin/purchases/${r.b.purchase.id}/pay`, { amount: 194 })).s, 200)
+test('ग्राहक का खाता दुकान के हिसाब से अलग', async () => {
+  const g = client('/d/sharma'), o = (await g('/api/orders', { ...form, items: [{ id: 'm', q: 4 }] })).b.order
+  const u = await g('/api/join', { name: 'सीता', mobile: '9876543210', password: 'mera-pass', orders: [o.id] }); assert.equal(u.s, 200); assert.deepEqual((await g('/api/me')).b.orders.map(x => x.id), [o.id])
+  assert.equal((await g('/api/join', { name: 'x', mobile: '9876543210', password: 'mera-pass' })).s, 409); assert.equal((await A('/api/login', { mobile: '9876543210', password: 'mera-pass' })).s, 401)
+  const other = client(); await other('/api/join', { name: 'सीता', mobile: '9876543210', password: 'dusra-pass', orders: [o.id] }); assert.equal((await other('/api/me')).b.orders.length, 0)
+  const jar = Object.entries(u.jar).map(x => x.join('=')).join('; '); assert.equal((await fetch(base + '/api/me', { headers: { cookie: jar } })).status, 401, 'एक दुकान का लॉगिन दूसरी में नहीं चलता')
+  assert.equal((await g('/api/me', { name: 'सीता', old: 'galat', password: 'naya-pass' })).b.error, 'e_old'); assert.equal((await g('/api/logout', {})).s, 200); assert.equal((await g('/api/me')).s, 401)
 })
-test('CSV निकालना और चढ़ाना, गलत लाइन पर कुछ नहीं बदलता', async () => {
-  const t = (await admin('/api/admin/products.csv')).b, H = { headers: { 'Content-Type': 'text/csv' } }
-  assert.equal((await admin('/api/admin/products.csv', t, H)).b.count, 126)
-  assert.equal((await admin('/api/admin/products.csv', 'id;name;cat;price;mrp\nan01;आटा;अनाज;100;120\nan03;दाल;गलत;5;5', H)).s, 400)
-  assert.equal((await D.q("select price from products where id='an01'"))[0].price, 265)
-  assert.equal((await admin('/api/admin/products.csv', 'id,price,name\nan01,250,आटा', H)).b.count, 1)
-  const [p] = await D.q("select * from products where id='an01'"); assert.equal(p.price, 250); assert.equal(p.mrp, 285)
-  assert.deepEqual(csv.parse(csv.make(['a'], [{ a: '=1+1' }, { a: 'x,"y"\nz' }])).map(r => r.a), ["'=1+1", 'x,"y"\nz'])
+test('फोटो, नक्शा और पुराने लिंक', async () => {
+  await q("insert into kirana_app.photos values('s2','m','image/png',$1,3)", [Buffer.from('89504e47', 'hex')]); const p = (await B('/api/shop')).b.products.find(x => x.id === 'm'); assert.equal(p.img, 'm?v=3'); assert.equal((await B('/img/m?v=3')).h.get('content-type'), 'image/png'); assert.equal((await A('/img/m')).s, 404)
+  const x = (await A('/sitemap.xml')).b; assert.ok(x.includes('/p/an01') && x.includes('/d/sharma/')); assert.match((await B('/p/m')).b, /"price":14/); assert.equal((await B('/order/abc')).h.get('location'), '/d/sharma/o/abc'); assert.equal((await A('/kuch-bhi')).s, 404)
 })
-test('फोटो, होम, बैकअप, पेज', async () => {
-  const png = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(200)])
-  const put = (id, b, t) => admin(`/api/admin/products/${id}/image`, null, { method: 'PUT', headers: { 'Content-Type': t }, raw: b })
-  assert.equal((await put('an03', Buffer.from('<svg onload=x>'.repeat(20)), 'image/png')).s, 400)
-  const { img } = (await put('an03', png, 'image/png')).b, i = await fetch(`${base}/img/${img}`); assert.equal(i.headers.get('content-type'), 'image/png'); assert.equal((await i.arrayBuffer()).byteLength, png.length)
-  assert.equal((await admin('/api/admin/products/an03/image', null, { method: 'DELETE' })).s, 200); assert.equal((await fetch(`${base}/img/${img}`)).status, 404)
-  const home = await admin('/api/admin/home'); assert.equal(home.s, 200); assert.ok(home.b.today.orders >= 2); assert.ok(home.b.gain > 0)
-  const bk = (await admin('/api/admin/backup.json')).b; assert.ok(bk.customers.length && !('pass' in bk.customers[0]))
-  let r = await fetch(base + '/p/an01'); assert.equal(r.status, 200); assert.match(await r.text(), /application\/ld\+json/)
-  assert.equal((await fetch(base + '/kuch-bhi')).status, 404); assert.match(await (await fetch(base + '/sitemap.xml')).text(), /\/p\/an01</)
-  await admin('/api/admin/settings', { name: '<script>x</script>' }); assert.ok(!(await (await fetch(base + '/')).text()).includes('<script>x')); await admin('/api/admin/settings', { name: 'दुकान' })
+test('पुरानी वेबसाइट का हिसाब नई में आता है', async () => {
+  const d = await openDb({ dir: '' })
+  await d.q('create table settings(k text primary key, v jsonb)'); await d.q("insert into settings values('name','\"मेरी दुकान\"'),('whatsapp','\"9811122233\"'),('open','true'),('upi','\"me@ybl\"'),('_admin','{}')")
+  await d.q('create table products(id text, name text, en text, cat text, unit text, price numeric, mrp numeric, buy numeric, stock numeric, low numeric, gst numeric, code text, icon text, color text, img text, about text, loose boolean, active boolean, featured boolean, created timestamptz default now())')
+  await d.q("insert into products values('a','आटा','Atta','अनाज','पैकेट',251,285,200,7,5,0,'','bag','#d77b22','i1','',false,true,true),('b','बंद','Band','अनाज','नग',5,5,1,7,5,0,'','bag','#d77b22',null,'',false,false,false)")
+  await d.q('create table images(id text, type text, data bytea)'); await d.q("insert into images values('i1','image/jpeg','\\xffd8')"); await d.q('create table ledger(id int)')
+  await d.q('create table orders(id int, token text, customer_id int, name text, mobile text, address text, pin text, mode text, slot text, pay text, paid boolean, utr text, status text, items jsonb, sub numeric, ship numeric, total numeric, note text, created timestamptz default now())')
+  await d.q("insert into orders values(7,'tok','1','क','9876543210','','','pickup','','upi',false,'U1','packed','[{\"id\":\"a\",\"name\":\"आटा\",\"unit\":\"पैकेट\",\"q\":2,\"price\":251,\"mrp\":285,\"gst\":0,\"amt\":502}]',502,0,502,'')"); await d.q("insert into customers(id,name,mobile) values(1,'क','9876543210')")
+  assert.deepEqual(await seed(d), { old: true, items: 2, photos: 1, orders: 1, closed: false, ledger: 0 }); assert.equal(await seed(d), null)
+  const [s] = await d.q("select * from kirana_app.shops where id='main'"); assert.equal(s.n, 'मेरी दुकान'); assert.equal(s.web.off, false); assert.match(s.link, /^[0-9a-f]{24}$/)
+  const ps = await d.q("select * from kirana_app.web_products where shop='main'"); assert.equal(ps.length, 1); assert.equal(ps[0].price, 251); assert.equal(ps[0].left_q, 5); assert.equal(ps[0].photo_v, 1); assert.equal((await d.q("select cfg->>'vpa' v from kirana_app.pay where shop='main'"))[0].v, 'me@ybl'); await d.close()
 })
-test('मालिक अपना पासवर्ड बनाए तो शुरू वाला बंद, और बिना खाते के ऑर्डर खाते में जुड़ते हैं', async () => {
-  const x = client(); assert.equal((await admin('/api/admin/password', { password: 'chhota' })).s, 400)
-  assert.equal((await admin('/api/admin/password', { password: 'mera-naya-pass' })).s, 200); assert.equal((await admin('/api/admin/home')).b.ownPassword, true)
-  assert.equal((await x('/api/admin/login', { password: 'owner-pass-1' })).s, 401); assert.equal((await x('/api/admin/login', { password: 'mera-naya-pass' })).s, 200)
-  assert.ok(!JSON.stringify((await admin('/api/admin/backup.json')).b).includes('_admin'))
-  const o = (await guest('/api/orders', { ...form, mobile: '9000000002', items: [{ id: 'an04', q: 1 }] })).b.order
-  await x('/api/join', { name: 'अ', mobile: '9000000003', password: 'abc-123', orders: [o.token] }); assert.equal((await x('/api/me')).b.orders.length, 0)
-  await x('/api/join', { name: 'ब', mobile: '9000000002', password: 'abc-123', orders: [o.token] }); assert.equal((await x('/api/me')).b.orders.length, 1)
+test('हर भाषा की फ़ाइल पूरी है', () => {
+  const dir = new URL('../public/lang/', import.meta.url), R = f => JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8')), hi = R('hi.json'), src = fs.readFileSync(new URL('../public/i18n.js', import.meta.url), 'utf8'), codes = [...src.match(/LANGS = \{(.*?)\}/)[1].matchAll(/(\w+): '/g)].map(m => m[1]); assert.equal(codes.length, 23)
+  const vars = s => (s.match(/\{\w+\}/g) || []).sort().join()
+  for (const c of codes) { const L = R(c + '.json'); assert.deepEqual(Object.keys(L).sort(), Object.keys(hi).sort(), c); for (const k in hi) { assert.equal(vars(L[k]), vars(hi[k]), `${c} ${k}`); assert.ok(L[k].trim() && !/[<>"]/.test(L[k]), `${c} ${k}`) } }
+  const used = ['shop.js', 'art.js'].map(f => fs.readFileSync(new URL('../public/' + f, import.meta.url), 'utf8')).join(''); for (const m of used.matchAll(/\bt\('(\w+)'[,)]/g)) assert.ok(m[1] in hi, m[1])
+  for (const m of fs.readFileSync(new URL('../server/app.js', import.meta.url), 'utf8').matchAll(/'(e_\w+)'/g)) assert.ok(m[1] in hi, m[1])
 })
-test('दूसरी साइट से भेजा अनुरोध और बार-बार का लॉगिन रुकता है', async () => {
-  assert.equal((await admin('/api/admin/settings', { open: false }, { headers: { origin: 'https://evil.example' } })).s, 403)
-  assert.equal((await admin('/api/admin/settings', 'open=0', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } })).s, 415)
-  let last; for (let i = 0; i < 12; i++) last = await guest('/api/admin/login', { password: 'x' + i }); assert.equal(last.s, 429)
-})
-
-test('एडमिन के फ़ॉर्म: id नाम वाले खाने से फ़ॉर्म की पहचान न बिगड़े', async () => {
-  const { readFile } = await import('node:fs/promises')
-  const src = await readFile(new URL('../public/admin.js', import.meta.url), 'utf8')
-  assert.doesNotMatch(src, /\bf\.id ===/)
-})
+test('CSV पढ़ना', () => assert.deepEqual(csv.parse('\uFEFFname;price\r\n"आटा; 5 किलो";265\r\n'), [{ name: 'आटा; 5 किलो', price: '265' }]))

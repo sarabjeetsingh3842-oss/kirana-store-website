@@ -7,7 +7,7 @@ export function film(root, base) {
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, lite = navigator.connection?.saveData || calm
   let set, F = [], cur = 0, want = 0, drawn = -1, stop = -1, raf = 0, dead = false, more = false, W, H
   const url = (k, n) => `${base}/film/${k}${set}/${pad(n)}.webp`
-  const get = n => F[n] || (F[n] = new Promise(ok => { const i = new Image(); i.decoding = 'async'; i.onload = () => { F[n].img = i; drawn = -1; tick(); ok() }; i.onerror = ok; i.src = url('', n) }))
+  const get = n => F[n] || (F[n] = new Promise(ok => { const i = new Image(); i.decoding = 'async'; i.onload = async () => { await i.decode?.().catch(() => {}); if (F[n]) { F[n].img = i; if (Math.abs(n - cur) < SEG) { drawn = -1; tick() } } ok() }; i.onerror = ok; i.src = url('', n) }))
   const queue = async L => { let i = 0; await Promise.all(Array.from({ length: 6 }, async () => { while (i < L.length && !dead) await get(L[i++]) })) }
   const rest = async () => { if (more || lite) return; more = true; const S = set; for (const st of [8, 4, 2, 1]) { if (dead || S !== set) return; const L = []; for (let n = 0; n <= LAST; n += st) L.push(n); await queue(L.sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur))) } }
   function size() {
@@ -29,7 +29,7 @@ export function film(root, base) {
     raf = 0; if (dead) return
     cur = lite || Math.abs(want - cur) < .04 || Math.abs(want - cur) > SEG * 2.5 ? want : cur + (want - cur) * .2
     const n = near(Math.round(cur))
-    if (n >= 0 && n !== drawn) { const i = F[n].img, k = Math.max(cv.width / i.naturalWidth, cv.height / i.naturalHeight), w = i.naturalWidth * k, h = i.naturalHeight * k; cx.imageSmoothingQuality = 'high'; cx.drawImage(i, (cv.width - w) / 2, (cv.height - h) / 2, w, h); drawn = n; root.classList.add('ready') }
+    if (n >= 0 && n !== drawn) { const i = F[n].img, k = Math.max(cv.width / i.naturalWidth, cv.height / i.naturalHeight), w = i.naturalWidth * k, h = i.naturalHeight * k; cx.imageSmoothingQuality = 'high'; cx.drawImage(i, (cv.width - w) / 2, (cv.height - h) / 2, w, h); { const d = Math.sign(want - cur); if (d) for (let j = 2; j < 6; j++) F[n + d * j]?.img?.decode?.().catch(() => {}) } drawn = n; root.classList.add('ready') }
     const at = Math.round(cur / SEG), off = Math.abs(cur - at * SEG), on = off < 3.2 ? at : -1
     if (on !== stop) { stop = on; caps.forEach((c, i) => { c.classList.toggle('on', i === on); c.inert = i !== on }); root.classList.toggle('mv', on < 0); dots.forEach((d, i) => d.toggleAttribute('aria-current', i === at)); if (on >= 0) { const s = url('s', on * SEG); still.onload = () => { still.dataset.at = on; tick() }; if (still.getAttribute('src') !== s) { still.classList.remove('on'); still.dataset.at = ''; still.src = s } } }
     still.classList.toggle('on', off < .25 && still.dataset.at === String(at))

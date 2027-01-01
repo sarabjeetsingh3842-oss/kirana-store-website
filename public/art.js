@@ -1,10 +1,12 @@
 import { SHOTS } from './shots/list.js'
+import { t, un, lang } from './i18n.js'
 // सामान की तस्वीरें, जब तक असली फोटो न चढ़े। हर किस्म का अपना आकार, लेबल पर नाम।
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 export const money = n => { const v = Math.round((+n || 0) * 100) / 100; return (v < 0 ? '−' : '') + '₹' + Math.abs(v).toLocaleString('en-IN', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) }
-export const qty = (n, unit) => unit === 'किलो' && n < 1 ? `${Math.round(n * 1000)} ग्राम` : unit === 'लीटर' && n < 1 ? `${Math.round(n * 1000)} मिली` : `${(+n).toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${unit}`
+export const qty = (n, u) => u === 'किलो' && n < 1 ? `${Math.round(n * 1000)} ${un('ग्राम')}` : u === 'लीटर' && n < 1 ? `${Math.round(n * 1000)} ${un('मिली')}` : `${(+n).toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${esc(un(u))}`
 export const CC = { 'अनाज': '#f5a800', 'चाय-चीनी': '#c4281c', 'तेल-मसाला': '#007480', 'साबुन': '#1557c0', 'नाश्ता': '#0a7a3c', 'और सामान': '#6b3fb0' }
-export const BASE = window.KIRANA_STATIC?.base || ''
+/** ASSET: फ़ाइलों का पता। BASE: इस दुकान का पता, जैसे /d/sharma-kirana */
+export const ASSET = window.KIRANA_STATIC?.base || '', BASE = ASSET || (location.pathname.match(/^\/d\/[^/]+/) || [''])[0]
 
 // लेबल पर नाम के पहले दो शब्द
 const words = n => n.replace(/\s*\d.*$/, '').split(/\s+/).slice(0, 2)
@@ -25,21 +27,22 @@ const SH = {
   tube: (c, n) => `<path d="M10 54h98l10 10v24l-10 10H10z" fill="${c}"/><path d="M10 84h100l8-2v6l-10 10H10z" fill="${D}"/><path d="M10 54h8v44h-8z" fill="${D}"/><rect x="118" y="66" width="14" height="20" rx="3" fill="#14191e"/><rect x="26" y="62" width="76" height="28" rx="3" fill="${W}"/>${label(n, 64, 76, 70, '#14191e', 15)}`
 }
 // असली फ़ोटो हो तो वही, नहीं तो तैयार 3D फ़ोटो (जब तक नाम वही है), नहीं तो बना हुआ चित्र
-export const shot = p => !p.img && SHOTS[p.id] === p.name
-export const art = (p, big) => p.img ? `<img class="ph" src="${BASE}/img/${esc(p.img)}" alt="" loading="lazy">` : shot(p) ? `<img class="sh3" src="${BASE}/shots/${big ? 'b' : 's'}/${esc(p.id)}.webp" alt="" width="${big ? 640 : 340}" height="${big ? 640 : 340}" loading="${big ? 'eager' : 'lazy'}" decoding="async">` : `<svg viewBox="0 0 140 150" aria-hidden="true">${(SH[p.icon] || SH.box)(/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#3a4650', p.name)}</svg>`
+const size = n => n.replace(/\s*[\d०-९].*$/, '').trim(), BY = new Map()
+for (const [id, n] of Object.entries(SHOTS)) { if (!BY.has(size(n))) BY.set(size(n), id) } for (const [id, n] of Object.entries(SHOTS)) BY.set(n, id)
+export const shot = p => p.img ? null : BY.get(p.name) || BY.get(size(p.name)) || null
+export const art = (p, big) => { const k = shot(p); return p.img ? `<img class="ph" src="${BASE}/img/${esc(p.img)}" alt="" loading="lazy" decoding="async">` : k ? `<img class="sh3" src="${ASSET}/shots/${big ? 'b' : 's'}/${k}.webp" alt="" width="${big ? 640 : 340}" height="${big ? 640 : 340}" loading="${big ? 'eager' : 'lazy'}" decoding="async">` : `<svg viewBox="0 0 140 150" aria-hidden="true">${(SH[p.icon] || SH.box)(/^#[0-9a-f]{6}$/i.test(p.color) ? p.color : '#3a4650', p.name)}</svg>` }
 
-const IC = { cart: 'M3 4h2l2.400 11h10.200L20 7H6M9 20h.01M17 20h.01', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6L6 18', user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1-5 4-6 8-6s7 1 8 6', ok: 'M5 13l4 4L19 7', wa: 'M4 20l1.300-4A8 8 0 1 1 8 18.800zM9 9c0 3 3 6 6 6l1-1.500-2-1-1 .8c-1-.4-1.800-1.200-2.200-2.200l.8-1-1-2z', back: 'M15 5l-7 7 7 7', truck: 'M2 6h12v10H2zM14 10h4l3 3v3h-7M7 19h.01M17 19h.01', store: 'M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6', phone: 'M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4c-9 2-18-7-16-16', del: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', print: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', home: 'M3 11l9-8 9 8M5 10v10h14V10', list: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', book: 'M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3zM8 4v16', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', shelf: 'M3 4v17M21 4v17M3 11h18M3 19h18M7 11V6h4v5M14 19v-5h4v5', out: 'M10 4H4v16h6M9 12h12M17 8l4 4-4 4', edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', bell: 'M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4' }
+const IC = { clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3 2', globe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M3 12h18M12 3c3 3 3.500 6 3.500 9s-.5 6-3.500 9c-3-3-3.500-6-3.500-9s.5-6 3.500-9', cart: 'M3 4h2l2.400 11h10.200L20 7H6M9 20h.01M17 20h.01', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l5 5', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6L6 18', user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 21c1-5 4-6 8-6s7 1 8 6', ok: 'M5 13l4 4L19 7', wa: 'M4 20l1.300-4A8 8 0 1 1 8 18.800zM9 9c0 3 3 6 6 6l1-1.500-2-1-1 .8c-1-.4-1.800-1.200-2.200-2.200l.8-1-1-2z', back: 'M15 5l-7 7 7 7', truck: 'M2 6h12v10H2zM14 10h4l3 3v3h-7M7 19h.01M17 19h.01', store: 'M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-6h4v6', phone: 'M5 3h4l2 5-3 2c1 3 3 5 6 6l2-3 5 2v4c-9 2-18-7-16-16', del: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13', print: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', home: 'M3 11l9-8 9 8M5 10v10h14V10', list: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', book: 'M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3zM8 4v16', gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4', shelf: 'M3 4v17M21 4v17M3 11h18M3 19h18M7 11V6h4v5M14 19v-5h4v5', out: 'M10 4H4v16h6M9 12h12M17 8l4 4-4 4', edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', bell: 'M6 17V11a6 6 0 0 1 12 0v6l2 2H4zM10 21h4' }
 export const ic = (n, s = 20) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[n]}"/></svg>`
 export const wa = (m, t) => `https://wa.me/91${m}?text=${encodeURIComponent(t)}`
-export const when = d => new Date(d).toLocaleString('hi-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true })
-export const STATUS = { new: 'नया', packed: 'तैयार', out: 'रास्ते में', done: 'पहुँच गया', cancelled: 'रद्द' }
-export const PAY = { cod: 'सामान मिलने पर नकद', upi: 'UPI', khata: 'उधार खाता' }
-export async function call(url, body, o = {}) {
+const loc = () => [lang + '-IN-u-nu-latn', 'hi-IN-u-nu-latn']
+export const when = d => new Date(d).toLocaleString(loc(), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hour12: true })
+export async function call(url, body) {
   let r
-  try { r = await fetch('/api' + url, body == null ? o : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), ...o }) } catch { throw new Error('इंटरनेट नहीं चल रहा। जाँचकर फिर कोशिश करें।') }
-  const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || 'सर्वर से जवाब नहीं आया। थोड़ी देर में फिर करें।'), { code: r.status }); return j
+  try { r = await fetch(BASE + '/api' + url, body == null ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) } catch { throw new Error(t('e_net')) }
+  const j = await r.json().catch(() => ({})); if (!r.ok) { const x = { ...j.x }; if (x.unit) x.q = qty(x.n, x.unit); if (x.n != null) x.m = money(x.n); throw Object.assign(new Error(t(j.error || 'e_server', x)), { code: r.status }) } return j
 }
 let tt; export const toast = m => { const t = document.querySelector('#toast'); t.textContent = m; if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); t.className = 'on'; clearTimeout(tt); tt = setTimeout(() => { t.className = ''; t.hidePopover() }, 3500) }
 // नंबर के 10 अंक पूरे होते ही WhatsApp का हरा निशान
 export const waMark = '<span class="wm" data-wm></span>'
-export function waCheck(input) { const el = input.closest('label')?.querySelector('[data-wm]'); if (!el) return; const d = input.value.replace(/\D/g, '').replace(/^(0|91)(?=\d{10}$)/, ''), ok = /^[6-9]\d{9}$/.test(d); el.className = 'wm' + (ok ? ' y' : ''); el.innerHTML = ok ? ic('wa', 16) + '10 अंक पूरे' : d.length ? `${d.length}/10 अंक` : '' }
+export function waCheck(input) { const el = input.closest('label')?.querySelector('[data-wm]'); if (!el) return; const d = input.value.replace(/\D/g, '').replace(/^(0|91)(?=\d{10}$)/, ''), ok = /^[6-9]\d{9}$/.test(d); el.className = 'wm' + (ok ? ' y' : ''); el.innerHTML = ok ? ic('wa', 16) + t('digits_ok') : d.length ? t('digits', { n: d.length }) : '' }
