@@ -18,11 +18,3 @@ export function film(root) {
   const io = new IntersectionObserver(([x]) => { seen = x.isIntersecting; tour() }, { threshold: .4 }); io.observe(root); document.addEventListener('visibilitychange', tour); to(0)
   return { go, end: () => { dead = true; clearTimeout(tm); clearTimeout(hv); io.disconnect(); document.removeEventListener('visibilitychange', tour) } }
 }
-// शुरुआत के चार शब्द, फिर लाल बिंदु में से दुकान खुलती है। एक बार में एक ही बार।
-export function opening() {
-  const o = document.querySelector('#op'); if (!o) return
-  let T = []; const L = [...o.querySelectorAll('p')], done = () => { T.forEach(clearTimeout); T = []; if (o.classList.contains('out')) return; const d = o.querySelector('.dot').getBoundingClientRect(); o.style.setProperty('--x', d.left + d.width / 2 + 'px'); o.style.setProperty('--y', d.top + d.height / 2 + 'px'); o.classList.add('out'); document.documentElement.classList.remove('lock'); setTimeout(() => o.remove(), 1000) }
-  document.documentElement.classList.add('lock'); const at = (ms, f) => T.push(setTimeout(f, ms))
-  L.forEach((p, i) => at(120 + i * 520 + (i === 3 ? 160 : 0), () => { p.classList.add('in'); if (i) L[i - 1].classList.add('dim') })); at(2950, done)
-  o.addEventListener('click', done); addEventListener('keydown', done, { once: true }); addEventListener('wheel', done, { once: true, passive: true })
-}

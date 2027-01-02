@@ -1,8 +1,9 @@
-import { film, opening } from './film.js'
+import { film } from './film.js'
+import { opening } from './open.js'
 import { pager, turnPages, reset } from './pages.js'
 import { motion, swap } from './motion.js'
 import { pick as pickMap, here, follow, following } from './map.js'
-import { esc, money, qty, art, real, ic, CC, BASE, ASSET, wa, when, call, toast, waMark, waCheck, src, hue, neat, wide } from './art.js'
+import { esc, money, qty, art, real, ic, CC, BASE, ASSET, wa, when, call, toast, waMark, waCheck, src, hue, neat, fresh as crisp, wide } from './art.js'
 import { DESIGNS } from './designs.js'
 import { dress, find, kinds, brands, brandOf, W2, rank } from './look.js'
 import { t, pn, un, has, lang, LANGS, chosen, setLang } from './i18n.js'
@@ -46,7 +47,8 @@ const mini = p => `<div class="mi" style="--k:${hue(p)}">${tap(p, art(p))}<div><
 const five = L => { const s = new Set(), ok = L.filter(p => p.left > 0 && p.price && (p.img || neat(p)) && !s.has(src(p)) && s.add(src(p))), tall = ok.filter(p => wide(p) < .9); return [...tall, ...ok.filter(p => !tall.includes(p))].slice(0, 5) }
 const group = L => `<div class="grp">${L.map((p, i) => `<button type="button" class="pk k${i}" data-add="${esc(p.id)}" aria-label="${t('add_a', { name: nm(p) })}"><img data-src="${src(p, !i)}" alt="" decoding="async"><span>${money(p.price)}</span></button>`).join('')}</div>`
 const pg = (L, key) => pager(L, key, card, { next: t('next'), prev: t('prev') })
-const best = L => { const B = L.filter(p => rank(p) < 99).sort((a, b) => rank(a) - rank(b)), s = new Set(); return [...new Set([...B.filter(p => !s.has(rank(p)) && s.add(rank(p))), ...L])] }
+// पहले बिल्कुल साफ़ फ़ोटो वाले, उनमें भी जाना-पहचाना सामान, फिर बाकी जाना-पहचाना, फिर सब
+const best = L => { const f = new Map(L.map(p => [p, crisp(p) ? 0 : 1])), B = L.filter(p => rank(p) < 99 || !f.get(p)).sort((a, b) => f.get(a) - f.get(b) || rank(a) - rank(b)), s = new Set(); return [...new Set([...B.filter(p => { const k = rank(p) < 99 ? rank(p) : p.pic; return !s.has(k) && s.add(k) }), ...L])] }
 const inCat = c => { const L = P.filter(p => p.cat === c), ok = L.filter(p => p.left > 0); return [L, [...new Set([...ok.filter(p => p.featured), ...best(ok.filter(p => real(p))), ...ok, ...L])]] }
 // शेल्फ़ की सूची: लैपटॉप पर किनारे, फ़ोन पर ऊपर
 const rail = on => `<nav class="rl" aria-label="${t('items')}">${CATS.map(c => { const [L, f] = inCat(c), p = f.find(x => x.left > 0 && neat(x) && real(x)) || f[0]; return link(cat(c), '', `<i aria-hidden="true">${p ? art(p) : ''}</i><span>${esc(cn(c))}<small>${L.length}</small></span>`, `style="--k:${p ? hue(p) : CC[c]}" ${c === on ? 'aria-current="page"' : ''}`) }).join('')}</nav>`
@@ -58,9 +60,15 @@ const langs = id => `<label class="lng" title="${t('language')}">${ic('globe', 2
 function frame() {
   const updb = `<button type="button" class="hb up" data-upd title="${t('upd')}" aria-label="${t('upd')}">${ic('upd', 21)}<span>${t('upd')}</span></button>`
   const nt = S.notice || (S.open || STATIC ? '' : t(S.locked ? 'e_closed' : 'preparing')), run = [nt && `<em>${esc(nt)}</em>`, `<b>${esc(S.name)}</b>`, esc(tag()), S.delivery ? fee() : t('self_pick'), `<b>${esc(S.name)}</b>`, S.hours && `${ic('clock', 16)}${esc(S.hours)}`, t('bad_change'), S.cod && t('pay_cod')].filter(Boolean).map(x => `<span>${x}</span>`).join('')
-  $('#hd').innerHTML = `${nt ? `<p class="vh" role="status">${esc(nt)}</p>` : ''}<div class="tick" aria-hidden="true"><div>${run}</div><div>${run}</div></div><div class="top">${link('/', 'lg', `${S.logo ? `<img class="lo0" src="${u('/img/' + esc(S.logo))}" alt="" width="44" height="44">` : `<img src="${ASSET}/icon.png" alt="" width="38" height="38">`}<span class="nmr"><b>${esc(S.name)}</b><b aria-hidden="true">${t('home_title')}</b><b aria-hidden="true">${esc(S.hours || S.name)}</b></span>`)}<form class="sr" role="search"><input name="q" type="search" placeholder="${t('search_ph')}" aria-label="${t('search')}" autocomplete="off"><button aria-label="${t('search')}">${ic('search')}</button></form>${STATIC ? '' : updb}${langs('l1')}${STATIC ? '' : link('/account', 'hb ac', `${ic('user', 22)}<span>${ME ? esc(ME.name.split(' ')[0]) : acn()}</span>`, `aria-label="${acn()}"`)}${link('/cart', 'hb ct', `${ic('cart', 22)}<span>${t('bag')}</span><b class="cnt"></b>`, `aria-label="${t('bag')}"`)}</div>`
-  const info = [[S.address, 'store'], [S.hours, 'clock']].filter(x => x[0]).map(x => `<p>${ic(x[1], 20)}<span>${esc(x[0]).replace(/\n/g, '<br>')}</span></p>`).join('')
-  $('#ft').innerHTML = `<div class="fi"><div class="f1"><p class="fb">${esc(S.name)}<i class="dot"></i></p><p class="ft">${esc(tag())}</p>${info}${S.whatsapp ? `<div class="bs"><a class="btn g" href="${wa(S.whatsapp, `नमस्ते ${S.name}`)}" target="_blank" rel="noopener">${ic('wa')}${t('whatsapp')}</a><a class="btn gl" href="tel:+91${esc(S.whatsapp)}">${ic('phone')}${t('call')}</a></div>` : ''}</div><nav aria-label="${t('items')}"><h2>${t('items')}</h2>${CATS.map(c => link(cat(c), '', esc(cn(c)))).join('')}</nav><nav aria-label="${t('shop_info')}"><h2>${t('shop_info')}</h2>${['about', 'delivery', 'returns', 'privacy', 'terms'].map(k => link('/' + k, '', t(k))).join('')}<a href="${ASSET}/pics/CREDITS.txt" target="_blank" rel="noopener">${t('photo_by')}</a></nav></div><div class="f2"><p>© ${new Date().getFullYear()} ${esc(S.name)}${S.gstin ? `<span>GSTIN ${esc(S.gstin)}</span>` : ''}${S.fssai ? `<span>FSSAI ${esc(S.fssai)}</span>` : ''}</p>${langs('l2')}</div>`
+  const sub = [S.delivery ? fee() : t('self_pick'), S.hours, t('home_title')].filter(Boolean)
+  $('#hd').innerHTML = `${nt ? `<p class="vh" role="status">${esc(nt)}</p>` : ''}<div class="tick" aria-hidden="true"><div>${run}</div><div>${run}</div></div><div class="top">${link('/', 'lg', `${S.logo ? `<img class="lo0" src="${u('/img/' + esc(S.logo))}" alt="" width="48" height="48">` : `<img src="${ASSET}/icon.png" alt="" width="48" height="48">`}<span class="bz"><b>${esc(S.name)}</b><small class="n${sub.length}">${sub.map(x => `<span>${esc(x)}</span>`).join('')}</small></span>`, `aria-label="${esc(S.name)}"`)}<form class="sr" role="search"><input name="q" type="search" placeholder="${t('search_ph')}" aria-label="${t('search')}" autocomplete="off"><button aria-label="${t('search')}">${ic('search')}</button></form><div class="hr">${STATIC ? '' : updb}${langs('l1')}${STATIC ? '' : link('/account', 'hb ac', `${ic('user', 23)}<span>${ME ? esc(ME.name.split(' ')[0]) : acn()}</span>`, `aria-label="${acn()}"`)}${link('/cart', 'hb ct', `${ic('cart', 23)}<span>${t('bag')}</span><b class="cnt"></b>`, `aria-label="${t('bag')}"`)}</div></div>`
+  const info = [[S.address, 'store'], [S.hours, 'clock'], [S.whatsapp && '+91 ' + S.whatsapp, 'phone']].filter(x => x[0]).map(x => `<p>${ic(x[1], 20)}<span>${esc(x[0]).replace(/\n/g, '<br>')}</span></p>`).join('')
+  const say = [[S.delivery && fee(), 'truck'], [S.pickup && t('self_pick'), 'store'], [S.cod && t('pay_cod'), 'ok'], [t('bad_change'), 'upd']].filter(x => x[0]).slice(0, 4)
+  const face = c => { const f = inCat(c)[1]; return f.find(x => x.left > 0 && neat(x) && real(x)) || f[0] }
+  $('#ft').innerHTML = `<div class="f0"><div><p class="fb">${esc(S.name)}<i class="dot"></i></p><p class="ft">${esc(tag())}</p></div>${S.whatsapp ? `<div class="bs"><a class="btn g" href="${wa(S.whatsapp, `नमस्ते ${S.name}`)}" target="_blank" rel="noopener">${ic('wa')}${t('whatsapp')}</a><a class="btn gl" href="tel:+91${esc(S.whatsapp)}">${ic('phone')}${t('call')}</a></div>` : ''}</div>
+    <nav class="fc" aria-label="${t('items')}">${CATS.filter(c => P.some(p => p.cat === c)).map(c => { const p = face(c); return link(cat(c), '', `<i aria-hidden="true">${p ? art(p) : ''}</i><span>${esc(cn(c))}</span>`, `style="--k:${p ? hue(p) : CC[c]}"`) }).join('')}</nav>
+    <div class="fi"><div class="f1"><h2>${t('shop')}</h2>${info}</div><div class="f3">${say.map(x => `<p>${ic(x[1], 20)}<span>${x[0]}</span></p>`).join('')}</div><nav aria-label="${t('shop_info')}"><h2>${t('shop_info')}</h2><div>${['about', 'delivery', 'returns', 'privacy', 'terms'].map(k => link('/' + k, '', t(k))).join('')}<a href="${ASSET}/pics/CREDITS.txt" target="_blank" rel="noopener">${t('photo_by')}</a></div></nav></div>
+    <div class="f2"><p>© ${new Date().getFullYear()} ${esc(S.name)}${S.gstin ? `<span>GSTIN ${esc(S.gstin)}</span>` : ''}${S.fssai ? `<span>FSSAI ${esc(S.fssai)}</span>` : ''}</p>${langs('l2')}</div>`
   count()
 }
 // सामान की फ़ोटो उड़कर झोले में जाती है
@@ -353,12 +361,15 @@ motion()
 new ResizeObserver(([x]) => document.documentElement.style.setProperty('--hd', x.borderBoxSize[0].blockSize + 'px')).observe($('#hd'))
 let scrolled = null
 const over = () => { const v = scrollY > innerHeight * .5; if (v !== scrolled) document.body.classList.toggle('scrolled', scrolled = v) }; addEventListener('scroll', over, { passive: true })
-if (document.documentElement.classList.contains('opn')) opening(); else $('#op')?.remove()
+const start = () => { if (document.documentElement.classList.contains('opn') && P.length) {
+  const W = CATS.filter(c => P.some(p => p.cat === c)), B = W.map(c => five(inCat(c)[1]).map(p => src(p, 1))), first = B.map(x => x[0]).filter(Boolean), last = B.map(x => x[1] || x[0]).filter(Boolean), rd = 'var(--rd)'
+  opening($('#op'), [{ k: rd, p: first, h: `<small>${esc(S.name)}</small><b>${t('hero1')}<br>${t('hero2')}</b>` }, ...W.map((c, i) => { const p = five(inCat(c)[1])[0]; return { k: p ? hue(p) : CC[c], p: B[i], h: `<b>${esc(cn(c))}</b><p>${t('d' + CATS.indexOf(c))}</p>` } }), { k: rd, p: last, h: `<b>${esc(S.name)}</b><p>${S.delivery ? fee() : t('self_pick')}</p>` }], t('see_items'))
+} else { document.documentElement.classList.remove('opn'); $('#op')?.remove() } }
 const first = chosen()
 try {
   const l = setLang(first || 'hi'); l.catch(() => {}); await load(); await l
   if (!first && S.lang !== 'hi' && LANGS[S.lang]) await setLang(S.lang)
   const had = store(K('kirana-orders')) || []; if (ME && had.length && store(K('kirana-claim')) !== had[0]) { await call('/claim', { orders: had }).catch(() => {}); store(K('kirana-claim'), had[0]) }
-  frame(); await go(); fresh(true)
+  frame(); await go(); start(); fresh(true)
   try { if (sessionStorage.getItem('kirana-upd')) { sessionStorage.removeItem('kirana-upd'); toast(`✓ ${t('upd')} ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`) } } catch {}
-} catch (e) { main.innerHTML = `<div class="em"><h1>${has('not_open') ? t('not_open') : 'दुकान अभी नहीं खुली'}</h1><p>${esc(e.message)}</p><button class="btn k" id="rt">${has('retry') ? t('retry') : 'फिर कोशिश करें'}</button></div>`; $('#rt').addEventListener('click', () => location.reload()) }
+} catch (e) { $('#op')?.remove(); main.innerHTML = `<div class="em"><h1>${has('not_open') ? t('not_open') : 'दुकान अभी नहीं खुली'}</h1><p>${esc(e.message)}</p><button class="btn k" id="rt">${has('retry') ? t('retry') : 'फिर कोशिश करें'}</button></div>`; $('#rt').addEventListener('click', () => location.reload()) }

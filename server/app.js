@@ -15,6 +15,8 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), PUB 
 export const CATS = ['अनाज', 'चाय-चीनी', 'तेल-मसाला', 'साबुन', 'नाश्ता', 'और सामान']
 // जाने-पहचाने सामान के सही अंग्रेज़ी नाम
 const KNOWN = csv.parse(fs.readFileSync(path.join(ROOT, 'data/products.csv'), 'utf8')), EN = new Map(KNOWN.map(r => [r.name, r.en])), DAILY = new Set(KNOWN.filter(r => r.featured === '1').map(r => r.name))
+// al में दुकान के दूसरे शब्द रहते हैं। अंग्रेज़ी नाम तभी मानें जब नाम हिंदी में हो, वरना वे सिर्फ़ खोज के काम के हैं।
+const latin = p => EN.get(p.name) || (/[\u0900-\u097f]/.test(p.name) && /[a-z]/i.test(p.al) ? title(p.al) : '')
 const title = s => String(s || '').replace(/(^|\s)([a-z])/g, (m, a, b) => a + b.toUpperCase())
 
 /** गलती का कोड (msg) हर भाषा में public/lang से दिखता है; x में उसके बीच के शब्द। */
@@ -76,7 +78,7 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
   const WP = "select w.*, (r.d->>'po'='true' and kirana_app.n(r.d->>'st')<=0) as free_q from kirana_app.web_products w join kirana_app.recs r on r.shop=w.shop and r.s='P' and r.id=w.id where w.shop=$1", FREE = 100
   const stock = (s, L) => L.map(p => p.free_q && s.web?.needStock !== true ? { ...p, left_q: FREE } : p)
   const goods = async s => stock(s, await q(WP + ' order by w.id', [s.id]))
-  const pub = p => ({ id: p.id, name: p.name, en: EN.get(p.name) || title(p.al), cat: CATS.includes(p.cat) ? p.cat : 'और सामान', unit: p.unit, price: r2(p.price), mrp: r2(p.mrp), left: p.left_q, icon: p.ic, color: p.co, img: p.photo_v == null ? null : `${encodeURIComponent(p.id)}?v=${p.photo_v}`, pic: p.photo_v == null ? picOf(p.name, EN.get(p.name) || p.al || '', p.cat) : undefined, about: p.about, loose: p.loose, featured: DAILY.has(p.name) })
+  const pub = p => ({ id: p.id, name: p.name, en: latin(p), al: latin(p) ? undefined : p.al || undefined, cat: CATS.includes(p.cat) ? p.cat : 'और सामान', unit: p.unit, price: r2(p.price), mrp: r2(p.mrp), left: p.left_q, icon: p.ic, color: p.co, img: p.photo_v == null ? null : `${encodeURIComponent(p.id)}?v=${p.photo_v}`, pic: p.photo_v == null ? picOf(p.name, latin(p), p.cat) : undefined, about: p.about, loose: p.loose, featured: DAILY.has(p.name) })
   const pubOrder = (o, p) => ({ id: o.id, no: o.no, name: o.name, mobile: o.ph, address: o.ad, pin: o.pin, mode: o.mode, slot: o.slot, pay: o.pay, paid: o.paid, ref: o.pay_ref, status: o.status, why: o.why, items: o.items.map(i => ({ id: i.id, name: i.n, unit: i.u, q: i.q, price: i.r, amt: i.amt, gst: Number(i.gst) || 0 })), sub: o.sub, ship: o.ship, total: o.total, note: o.note, created: o.at, photo: Number(o.proof) || 0, due: owes(o) && p ? p.kind === 'upi' ? { kind: 'upi', url: upiLink(p.cfg, o) } : { kind: p.kind } : null })
   const going = o => o.mode === 'delivery' && o.rider != null && ['accepted', 'packed', 'out'].includes(o.status)
   const withRider = (o, s) => going(o) ? { rider: { name: o.rider_n || '', phone: /^[6-9]\d{9}$/.test(o.rider_ph) ? o.rider_ph : s.ph }, near: o.status === 'out' && !!o.near_at, otp: o.status === 'out' ? o.otp || '' : '', spot: spot(o.lat, o.lng) } : {}

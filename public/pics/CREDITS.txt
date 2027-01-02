@@ -16,6 +16,86 @@ Each one keeps the author and the licence of the photo it was made from, listed 
     Licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
     Changed: cropped, labels and brand names removed, colours changed in some, resized. Amazon does not endorse this site.
  b) Open Images (Flickr), licence CC BY 2.0, https://creativecommons.org/licenses/by/2.0/ , cropped and resized:
+    - 20121217_IMG_0350 by Antti T. Nissinen: https://www.flickr.com/photos/veisto/8281285620
+    - 77287165 by TNS Sofres: https://www.flickr.com/photos/124561666@N02/14396604522
+    - Arm Candy by Shaun Fisher: https://www.flickr.com/photos/87007001@N04/15887145923
+    - Bananas by Gail Frederick: https://www.flickr.com/photos/galfred/449110074
+    - Bartlettpears by Steven Jackson: https://www.flickr.com/photos/jackson3/3860359915
+    - beet it by darwin Bell: https://www.flickr.com/photos/darwinbell/295804450
+    - Big, Beautiful, Savoy Cabbage by Lori L. Stalteri: https://www.flickr.com/photos/llstalteri/7761228234
+    - Bitter by SamahR: https://www.flickr.com/photos/27807834@N02/2692212663
+    - BMxMW_TOTE-Quarter_RS2 by A Continuous Lean: https://www.flickr.com/photos/mkwilliams/6760416711
+    - Cantaloupe by alisdair: https://www.flickr.com/photos/alisdair/240813175
+    - Cantaloupe: Problem Fruit by News21 - National: https://www.flickr.com/photos/news21/6110301419
+    - Cauliflower by Amy: https://www.flickr.com/photos/amylovesyah/3965832937
+    - chausa by RameshSharma1: https://www.flickr.com/photos/89850211@N03/8378679381
+    - Clagett Farm CSA 2008 Week 18 by thebittenword.com: https://www.flickr.com/photos/galant/2995876671
+    - Clagett Farm CSA Week 7 by thebittenword.com: https://www.flickr.com/photos/galant/638187431
+    - Clagett Farm Share July 26 and 30 2011 by F Delventhal: https://www.flickr.com/photos/krossbow/6015248373/
+    - coconuts by Yusmar Yahaya: https://www.flickr.com/photos/leafbug/5315532807
+    - corn by F_A: https://www.flickr.com/photos/seelensturm/3947210727
+    - Cucumber Martinis 4 by Windell Oskay: https://www.flickr.com/photos/oskay/6586744583
+    - cucumber, lime & jalepeno popsicle by Marshall Kirkpatrick: https://www.flickr.com/photos/16765047@N00/2686861916
+    - deluxe wicker basket with handles by Wicker Paradise: https://www.flickr.com/photos/wicker-furniture/7394609112
+    - Door Ajar by MrGreenBug: https://www.flickr.com/photos/greengelo/5767428991
+    - DSC09385.JPG by Hideto KOBAYASHI: https://www.flickr.com/photo.gne?id=8415782721
+    - DSC_0779 by Delaney Turner: https://www.flickr.com/photos/claydevoute/3960562238
+    - DSCN0171 by sangeeta Nath: https://www.flickr.com/photos/mita27/7365136554
+    - Equally Nutritious #ds387 by Brendan C: https://www.flickr.com/photos/brendan-c/5242022634
+    - eraser by sarah.mckenzie11: https://www.flickr.com/photos/47353545@N07/4360428119
+    - Essie nail polishes by Jennifer Feuchter: https://www.flickr.com/photos/jennerosity/6000168872
+    - Flat-leafed parsley by Jeremy Keith: https://www.flickr.com/photos/adactio/2856031477
+    - Freshly baked buns by inger maaike: https://www.flickr.com/photos/ingermaaike2/3845824302
+    - Gambling Addiction by Benjamin Watson: https://www.flickr.com/photos/schnappischnap/8969117237
+    - Grapes by thy: https://www.flickr.com/photos/thy/63155528
+    - green pepper by liz west: https://www.flickr.com/photos/calliope/2336712415
+    - Healthy snack by rusvaplauke: https://www.flickr.com/photos/rusvaplauke/500976436
+    - i still miss you, emma ramsay by i_miss_you_emma_ramsay: https://www.flickr.com/photos/emmaelizramsay/8215422611
+    - IMG_0588 by jwalsh: https://www.flickr.com/photos/jwalsh_/2692239524
+    - IMG_0795 by Foodista: https://www.flickr.com/photos/foodista/2488302232
+    - IMG_2330 Kitchen Stool by Mike: https://www.flickr.com/photos/mccaffry/2359371179
+    - IMG_6597 by Steven Jackson: https://www.flickr.com/photos/jackson3/4129927280
+    - IMGP9979 by Yuko Hara: https://www.flickr.com/photos/yuko_ppp/4907019680
+    - kiwi by Kamara Morozuk: https://www.flickr.com/photos/kamaramorozuk/10972412873
+    - Las zanahorias de la abuela. by David Santaolalla: https://www.flickr.com/photos/santaolalla/6315247165
+    - lemons by liz west: https://www.flickr.com/photos/calliope/3657286
+    - lemons by Missy Meyer: https://www.flickr.com/photos/missymeyer/4293784369
+    - lg-chipotle-chicken-ciabatta-spicy by David Guo: https://www.flickr.com/photos/76969036@N02/11674649676
+    - Livestrong by TEDx NJLibraries: https://www.flickr.com/photos/tedxnjlibraries/4609595111
+    - Louche - 2013-327 by Frédérique Voisin-Demery: https://www.flickr.com/photos/vialbost/11016418764
+    - l’aubergine by Robert Couse-Baker: https://www.flickr.com/photos/29233640@N07/3710241457
+    - Making papaya milk by Joy: https://www.flickr.com/photos/joyosity/14473090481/
+    - mango tree by robert mclean: https://www.flickr.com/photos/50445916@N00/227084493
+    - Measuring Spoons by Julie Magro: https://www.flickr.com/photos/magro-family/4601000979
+    - Naranjazo by Leandro Martinez: https://www.flickr.com/photos/leandromartinez/3384902168
+    - O todo e a parte ? ................DSCF0778a by SantaRosa OLD SKOOL: https://www.flickr.com/photos/santarosa/1553210401
+    - OPI Shrek collection by m01229: https://www.flickr.com/photos/39908901@N06/8418184438
+    - PC114949 by Ilan Kirschenbaum: https://www.flickr.com/photos/51162643@N03/6540361125
+    - Peanut Brittle by Vegan Feast Catering: https://www.flickr.com/photos/veganfeast/4289422028
+    - Peekaboo Pineapple by Derek Gavey: https://www.flickr.com/photos/derekgavey/5295509320
+    - pencil sharpener 1 by Andrew Kelsall: https://www.flickr.com/photos/andrewkelsall/4375076207
+    - Pile of Apples Food Fruit by Steven Depolo: https://www.flickr.com/photos/stevendepolo/10675532566
+    - Radiergummi aus Naturkautschuk by Green Promotion: https://www.flickr.com/photos/51696329@N00/4804280509
+    - Red Onions by Market Manager: https://www.flickr.com/photos/37884983@N03/3535982781
+    - Root ginger by Andy Roberts: https://www.flickr.com/photos/aroberts/2286834428
+    - rope by Bruce Berrien: https://www.flickr.com/photos/bruceberrien/3888748905
+    - samosa di  verdure by nociveglia: https://www.flickr.com/photos/40385177@N07/9316387431
+    - Shelled by John S. Quarterman: https://www.flickr.com/photos/98706376@N00/7104601843
+    - Silver plate teapot by The Living Room: https://www.flickr.com/photos/thelivingroominkenmore/4547312678
+    - Sweet potatoes by Connoisseur 4 The Cure: https://www.flickr.com/photos/73887528@N08/6655466989
+    - These totally-rad-looking Brown Beech #Mushrooms from my @farmfreshtoyou #CSA box are gonna be #delicious. Tossed with some olive oil in a 450-degree oven for 20 minues, these 'shrooms cook up nice and crispy! A #healthy, #yummy, and #umami packed #snack. by L.A. Foodie: https://www.flickr.com/photos/lafoodie/16795943857
+    - Think Different by Giacomo Da Ros: https://www.flickr.com/photos/jack_dr/9787185276
+    - Thinly-sliced courgette. by Jeremy Keith: https://www.flickr.com/photos/adactio/16695677981
+    - This is nuts (day 19) by Madison Scott-Clary: https://www.flickr.com/photos/ranna/15963938773
+    - Three quarts by Rebecca Siegel: https://www.flickr.com/photos/grongar/9452960277
+    - Untitled by Daniel Oines: https://www.flickr.com/photos/dno1967b/5407283044
+    - Untitled by Lucía Puertas: https://www.flickr.com/photos/notallpotatoescanswim/6088489546/
+    - Vanilla marshmallows by Joy: https://www.flickr.com/photos/joyosity/8406313051
+    - Vodka by Katie Lips: https://www.flickr.com/photos/katielips/3367534869
+    - Watermelons for a hot Saturday :) #수박 by Debbie Tingzon: https://www.flickr.com/photos/ilove9and23/9852486664
+    - White Chicken Alfredo Lasagna by Anna B: https://www.flickr.com/photos/annas_bananas/8039953648
+    - ペパーミント（大塚農園） by Yuko Hara: https://www.flickr.com/photos/yuko_ppp/2586449097
+    - 超甜的芭樂 by lovesx-70: https://www.flickr.com/photos/yu_chuan/2932677811
     - 柔膚順髮_精油皂 by a- kang: https://www.flickr.com/photos/akang/336483509
     - Indian pickles in progress by Alex "Skud" Bayley: https://www.flickr.com/photos/alexsbayley/8325484858
     - opening by Alex Gilbert: https://www.flickr.com/photos/alex012/3530139557

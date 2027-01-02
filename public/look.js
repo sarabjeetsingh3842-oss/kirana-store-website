@@ -86,7 +86,7 @@ const near = (a, b) => { // एक अक्षर का फ़र्क मा
   const n = a.length, m = b.length; if (Math.abs(n - m) > 1) return false; let i = 0; while (i < n && a[i] === b[i]) i++; const r = (x, y) => a.slice(i + x) === b.slice(i + y); return r(1, 1) || r(1, 0) || r(0, 1)
 }
 const SPLIT = /[^\p{L}\p{N}]+/u, MAY = new Set(['patti', 'ka', 'ki', 'ke', 'vala', 'vali', 'paket', 'pack', 'vale'].map(fold))
-const bag = new WeakMap(), wordsOf = p => { let w = bag.get(p); if (!w) bag.set(p, w = [[...new Set(fold(`${p.name} ${p.en}`).split(SPLIT).filter(Boolean))], fold(KINDS.find(k => k[0] === p.kind)?.slice(1, 3).join(' ') || p.cat).split(SPLIT).filter(x => x.length > 2), fold(p.name)]); return w }
+const bag = new WeakMap(), wordsOf = p => { let w = bag.get(p); if (!w) bag.set(p, w = [[...new Set(fold(`${p.name} ${p.en} ${p.al || ''}`).split(SPLIT).filter(Boolean))], fold(KINDS.find(k => k[0] === p.kind)?.slice(1, 3).join(' ') || p.cat).split(SPLIT).filter(x => x.length > 2), fold(p.name)]); return w }
 /** खोज। सबसे सही पहले; लिखने में एक अक्षर की गलती भी चलती है। */
 export function find(L, q) {
   const Q = fold(q).split(SPLIT).filter(Boolean).map(w => [w, new Set(GROUPS.filter(g => g.includes(w)).flat())]); if (!Q.length) return L

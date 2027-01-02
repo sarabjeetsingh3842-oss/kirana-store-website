@@ -1,3 +1,208 @@
+# 2,760 की सूची के नए नाम (सब्ज़ी, फल, खुला सामान, बर्तन, सिंगार, पालतू का खाना)
+baingan: baingan
+gajar: gajar
+lauki: lauki|tori |tinda|parwal|kundru|nenua
+beet: chukandar
+palak: palak \(|methi saag
+gobhi: phool gobhi
+pattagobhi: patta gobhi
+karela>lauki: karela
+bhindi: bhindi \(
+beans: beans \(|sem phali|gawar phali|lobia phali
+sahjan>beans: sahjan
+arbi>aloo: arbi
+mooli: mooli \(
+kachakela: kacha kela
+kachaaam: kacha aam
+mushroom: mushroom packet
+pattihari>palak: kadi patta|tulsi patta
+paan>palak: paan patta
+kela: kela \(|kela elaichi
+seb: seb shimla
+anar: anar \(
+santra: santra
+mosambi: mosambi$|mosambi [0-9(]
+amrood: amrood
+papita: papita
+tarbuj: tarbuj \(
+kharbuja: kharbuja
+ananas: ananas
+angoorkala: angoor kala
+angoorhara: angoor hara|amla taza
+narwala: nariyal paani|nariyal puja
+nashpati: nashpati
+aam: aam \(
+nimbu: nimbu \(
+adrak: adrak
+lahsun: lahsun
+shakarkand: shakarkand
+kheera: kheera \(
+kaddu: kaddu \(
+shimla: shimla mirch
+harimirch: hari mirch
+haradhania: hara dhania
+pudina: pudina$|pudina [0-9(]
+chotapyaz: chota pyaz
+harimatar: .*mixed vegetables|matar hari|.*frozen green peas|.*yummiez green peas
+kiwi: kiwi( [0-9]|$)
+makka: makka sabut
+dalchini: dalchini
+staranise: chakra phool
+tejpatta: tej patta
+kalonji: kalonji
+sonth: sonth
+apricot: khubani
+kulthi: kulthi
+moth: moth dal
+kasuri: .*kasuri methi
+greenpeas: hari matar sukhi|hara chana
+badielaichi: badi elaichi
+soyabean: soyabean dana
+peelisarson: peeli sarson
+akhrot: akhrot sabut
+rajmalal: rajma lal
+jaiphal>garam: jaiphal|javitri
+garam: .*garam masala
+haldi: haldi sabut
+salt: nimbu sat|phitkari|sabut namak|meetha soda|soda khula|kapde dhone ka soda
+amchur>dhaniapowder: amchur|.*amchur powder|hing |.*\bhing\b|mulethi|pipli|dagad|multani|.*coriander powder|.*curry powder
+imli: kokum|anardana
+kalimirch: kali mirch powder|.*black pepper powder
+kashmiri: kashmiri mirch|.*kashmiri chilli
+mirchpowder: .*red chilli powder
+henna: mehendi|.*mehendi cone
+mixnuts: panchmeva|.*badam lacha|chironji
+dates: chuara
+raisin: munakka
+tuttifrutti>jellybear: tutti
+chia: sabja
+magaz: kheera beej|chidiya|surajmukhi beej
+gum2>mishri: gond khula|gond katira|batasha
+mathri: mathri|shakkarpara|.*papdi khuli
+gajak: gajak|rewdi|mungfali chikki|.*til rewari
+petha: petha|.*petha
+laddu: .*laddu|.*ladoo
+rasgulla: .*cham cham|.*angoori
+soanpapdi>petha: .*soan papdi|.*patisa
+papad: fryums|papad khula
+masoorsabut: masoor sabut
+biscuit2>cracker: khari biscuit
+murmura: chiwda
+oil: mungfali tel
+peanut: .*masala shing|mungfali|.*moongfali
+sevai: sewai
+gehu: chokar|pashu khal|jau khula
+makkaatta>besan: makka atta
+atta: multigrain atta khula
+chawalatta: .*dhall rice
+bun: .*\b(pav|bun|kulcha)\b(?! bhaji)
+patty: .*burger patty|.*aloo tikki|.*veggie fingers|.*nuggets
+fries: .*french fries|.*fries
+samosa: .*samosa
+pizzacheese>paneerblock: .*pizza cheese|.*khoya|.*mozzarella
+dahicup>curd: .*yoghurt|.*yogurt|.*dahi cup|.*mother dairy cream
+cone: .*(cornetto|tricone|(chocolate|velvet|butterscotch) cone)( |$)
+kulfi: .*kulfi|.*choco stick
+icecream: .*cassata|.*ice cream
+lassi: .*chaas|.*\blassi\b
+lipstick: .*lipstick|.*lip (bomb|care)
+carton: .*sindoor
+eyeliner: .*eyeliner
+mascara: .*mascara
+kajal: .*kajal|kajal dibbi
+nailpolish: .*nail (colour|paint|pops)
+bodycream: .*(bb|cc) cream|.*primer|.*fixer|.*compact|.*foundation|.*finishing powder
+catlitter: .*cat litter
+petfood: pedigree|drools|purepet|whiskas|sheba|machli
+cottonball>cotton: .*cotton (balls|pads)|rui 
+pad: .*period panty|.*vwash
+nailcut>carton: .*nail cutter
+scissors: kainchi
+comb>carton: kanghi
+mirror>carton: chhota sheesha
+hairclip>carton: hair (band|clip)
+bangle: chudi
+kumkum2>carton: bindi|alta|sindoor dibbi|holi
+steelbowl: steel (katori|mixing|parat|masala dabba)
+steelplate>steelbowl: steel (thali|khane)
+steelglass>steelbowl: steel glass|steel lota
+steeldabba: steel dabba( [0-9]|$)
+canister: steel dabba bada
+copperjug: steel jug
+mug: steel mug|mug plastic
+tiffin: .*tiffin
+chimta: steel chimta
+ladle: steel karchi|lakdi palta
+rollingpin: chakla|belan
+knife: chaku
+peeler: chhilne
+chopper: sabji chopper
+grater: steel kadduks
+chhanni: steel chai chhanni
+atachhanni: steel atta chhanni|papad jali
+sinkjali: sink jali
+steelbottle: steel water bottle
+kettle: steel tel ki kettle
+spoonsteel>ladle: steel chammach
+spoon: plastic chammach
+glasscup: kaanch glass
+cup: kaanch cup
+jar: kaanch jar
+pdabba: plastic dabba( [0-9]|$)
+dabbaset: plastic dabba set
+plasticbottle: plastic water bottle
+basket: plastic sabji|laundry tokri
+bucket: plastic tub|kooda daan
+stool: plastic stool|plastic patla
+hanger: hanger
+rope: kapde sukhane|nylon rassi|sutli|gas pipe
+lighter>carton: gas lighter
+spraybottle: spray bottle
+mat>carton: doormat|chatai
+slipper: chappal
+umbrella: chhata
+lock: taala
+soapdish: sabun dani
+pins>carton: keel|kapde ki clip|stapler pin
+candle: mombatti
+thread>rope: janeu|kalava
+patang>carton: patang|rakhi|chikoo
+diya: diya
+waterb: gangajal
+paperbag: jhola|kagaz ka lifafa
+envelope: lifafa chitthi|chart paper|kagaz khula
+crayons: .*crayons
+scale: scale plastic
+pens: .*sketch pen|.*ball pen
+eraser: .*eraser
+sharpener: .*sharpener
+diary: chhoti diary|register|slate|kitab cover
+stapler: stapler chhota
+glue: gond tube
+chalk: chalk
+ball>carton: khilona gend
+toycar: khilona gaadi
+cards: taash
+ludo: ludo
+softener: .*fabric conditioner|.*supreme neel
+liquid: .*load liquid
+powder: .*crisp and shine|.*detergent powder
+soap: kapde ka sabun
+dbar: nirma bar
+rusk: .*ruskit
+cake: .*(fruit cake|cake bar)
+cookies: bisk farm heylo
+masala: .*(mutton gravy|rajma mix|matar paneer mix|shahi paneer mix)
+bodycream: veet
+biscuit: (priyagold|bisk farm|lotus|britannia nutri)
+chips: .*(wafers|thai sriracha|salt sprinkled|aloo lachha|ragi chips|vrat mota)|.*chips 
+namkeen: bikano chana dal|.*(rajasthan mix|kaju mix|masala shing|badam lacha|veggie stix|puffcorn|roasted namkeen)
+sharbat: .*thandai
+choc: .*protein bar
+chai: .*(tulsi ginger tea|tea gemini|9 tea)
+bodywash>lotion: .*aloe fresh lotion|.*body lotion
+waterb: .*micellar
+# पहले की सूची
 butter: amul butter
 namkeen: navratan mix
 toffee: juzt jelly|londonderry
