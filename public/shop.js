@@ -181,7 +181,7 @@ const V = {
   }
 }
 // डिलीवरी वाला: नाम, कॉल, कोड और चलता हुआ नक्शा
-const rider = o => `<section class="rdr"><header><span class="rf">${ic('truck', 26)}</span><div><h2>${o.near ? t('rd_near') : o.status === 'out' ? t('rd_out') : t('rd_set', { name: esc(o.rider.name || S.name) })}</h2><p id="lt"></p><p class="lv" id="ls"></p></div>${o.rider.phone ? `<a class="btn rd1" href="tel:+91${esc(o.rider.phone)}" aria-label="${t('rd_call')}" title="${t('rd_call')}">${ic('phone', 22)}</a>` : ''}</header>${o.otp ? `<p class="ot1"><span>${t('rd_otp')}</span><b>${esc(o.otp)}</b></p>` : ''}<div id="lm" hidden></div></section>`
+const rider = o => `<section class="rdr"><header><span class="rf">${ic('truck', 26)}</span><div><h2>${o.near ? t('rd_near') : o.status === 'out' ? t('rd_out') : t('rd_set', { name: esc(o.rider.name || S.name) })}</h2>${o.status === 'out' && o.rider.name ? `<p class="rn">${esc(o.rider.name)}</p>` : ''}<p id="lt"></p><p class="lv" id="ls"></p></div>${o.rider.phone ? `<a class="btn rd1" href="tel:+91${esc(o.rider.phone)}" aria-label="${t('rd_call')}" title="${t('rd_call')}">${ic('phone', 22)}</a>` : ''}</header>${o.otp ? `<p class="ot1"><span>${t('rd_otp')}</span><b>${esc(o.otp)}</b></p>` : ''}<div id="lm" hidden></div></section>`
 const paint = o => { main.innerHTML = V.order(o); trace() }
 const trace = () => follow(() => cur, S.tile, S.spot, () => poll(true))
 // ऑर्डर करते समय घर की जगह (ज़रूरी नहीं)
