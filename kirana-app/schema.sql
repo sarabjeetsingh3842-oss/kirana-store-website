@@ -86,6 +86,7 @@ alter table kirana_app.proofs add column if not exists h text, add column if not
 
 -- डिलीवरी वाला और उसकी लाइव लोकेशन (3.3)। rider: कर्मचारी की id, '' = मालिक खुद, null = अभी कोई नहीं। otp ग्राहक को दिखता है, डिलीवरी वाला देते समय डालता है।
 alter table kirana_app.orders add column if not exists rider text, add column if not exists rider_n text not null default '', add column if not exists rider_ph text not null default '', add column if not exists rider_at timestamptz, add column if not exists rider_ok timestamptz, add column if not exists near_at timestamptz, add column if not exists otp text, add column if not exists otp_ok boolean, add column if not exists lat double precision, add column if not exists lng double precision;
+alter table kirana_app.orders add column if not exists lat double precision, add column if not exists lng double precision;
 -- हर चालू ऑर्डर की सबसे नई लोकेशन। trail सिर्फ़ सामान उठाने के बाद का रास्ता: [[lat,lng,सेकंड],...]
 create table if not exists kirana_app.track(ord text primary key references kirana_app.orders(id) on delete cascade, lat double precision not null, lng double precision not null, acc real, spd real, hdg real, at timestamptz not null, trail jsonb not null default '[]');
 -- ऑर्डर पूरा या रद्द होते ही लोकेशन मिट जाए, चाहे किसी ने भी बदला हो

@@ -1,4 +1,5 @@
 // दुकान की वेबसाइट का हिस्सा: प्रोफ़ाइल, छोटा नाम, पेमेंट की सेटिंग, ऑर्डर, सूचना और WhatsApp। पूरा समझौता CONTRACT.md में है।
+import { rides } from './ride.mjs'
 import { look, near, read, GOOD, SAME } from './vis.mjs'
 import { permsOf } from './roles.mjs'
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
@@ -27,7 +28,8 @@ export function slugOf(name) {
 export const DESIGNS = { bazaar: ['बाज़ार', 'd8202a'], haveli: ['हवेली', '9c1f2e'], bagh: ['बाग़', '1e7a3c'], neel: ['नील', '2446c8'], kesar: ['केसर', 'e06a00'], gulab: ['गुलाब', 'c2256b'], sona: ['सोना', 'c9973a'], chandni: ['चाँदनी', '0b6e8f'] }
 const BUYER = {
   accepted: ['ऑर्डर {no} स्वीकार हो गया', 'आपका बिल {amt} का है। बिल देखने के लिए यहाँ दबाएँ।'], rejected: ['ऑर्डर {no} नहीं लिया जा सका', 'कारण देखने के लिए यहाँ दबाएँ।'], packed: ['ऑर्डर {no} पैक हो गया', 'जल्दी आपके पास पहुँचेगा।'],
-  out: ['ऑर्डर {no} निकल चुका है', 'सामान आपके पास आ रहा है।'], ready: ['ऑर्डर {no} तैयार है', 'दुकान से ले जाएँ।'], done: ['ऑर्डर {no} पहुँच गया', 'फ़ोटो और बिल देखने के लिए यहाँ दबाएँ।'], cancelled: ['ऑर्डर {no} रद्द हुआ', 'कारण देखने के लिए यहाँ दबाएँ।'],
+  out: ['ऑर्डर {no} निकल चुका है', 'सामान आपके पास आ रहा है।'], ready: ['ऑर्डर {no} तैयार है', 'दुकान से ले जाएँ।'], rider: ['ऑर्डर {no}: {rider} सामान लाएँगे', 'नक्शे पर देखने के लिए यहाँ दबाएँ।'], near: ['{rider} आपके दरवाज़े पर हैं', 'अपना 4 अंक का कोड उन्हें बताएँ।'],
+  done: ['ऑर्डर {no} पहुँच गया', 'फ़ोटो और बिल देखने के लिए यहाँ दबाएँ।'], cancelled: ['ऑर्डर {no} रद्द हुआ', 'कारण देखने के लिए यहाँ दबाएँ।'],
 }
 const NO = new Set(['app', 'mail', 'admin', 'api', 'd', 'o', 's', 'pay', 'login', 'www', 'main'])
 
@@ -45,9 +47,9 @@ export function online({ Q, tx, Err, txt, device, limit }) {
 
   function webForm(b) {
     const T = k => b[k] === true, pins = String(b.pins ?? '').match(/\d{6}/g) ?? []
-    return { off: T('off'), delivery: T('delivery'), pickup: T('pickup'), cod: T('cod'), online: T('online'), needStock: b.needStock === true, about: txt(b.about, 300), hours: txt(b.hours, 80), fssai: String(b.fssai ?? '').replace(/\D/g, '').slice(0, 14), slots: txt(b.slots, 200), pins: pins.slice(0, 200).join(', '), fee: num(b.fee, 1000, 'डिलीवरी का पैसा'), freeAbove: num(b.freeAbove, 1e5, 'मुफ़्त डिलीवरी की रकम'), minOrder: num(b.minOrder, 1e5, 'सबसे छोटे ऑर्डर की रकम'), design: Object.hasOwn(DESIGNS, b.design) ? b.design : undefined, color: /^#?[0-9a-f]{6}$/i.test(b.color ?? '') ? b.color.toLowerCase().replace('#', '') : undefined, tag: b.tag === undefined ? undefined : txt(b.tag, 80), lang: LANGS.has(b.lang) ? b.lang : 'hi' }
+    return { off: T('off'), delivery: T('delivery'), pickup: T('pickup'), cod: T('cod'), online: T('online'), needStock: b.needStock === true, otp: b.otp !== false, about: txt(b.about, 300), hours: txt(b.hours, 80), fssai: String(b.fssai ?? '').replace(/\D/g, '').slice(0, 14), slots: txt(b.slots, 200), pins: pins.slice(0, 200).join(', '), fee: num(b.fee, 1000, 'डिलीवरी का पैसा'), freeAbove: num(b.freeAbove, 1e5, 'मुफ़्त डिलीवरी की रकम'), minOrder: num(b.minOrder, 1e5, 'सबसे छोटे ऑर्डर की रकम'), design: Object.hasOwn(DESIGNS, b.design) ? b.design : undefined, color: /^#?[0-9a-f]{6}$/i.test(b.color ?? '') ? b.color.toLowerCase().replace('#', '') : undefined, tag: b.tag === undefined ? undefined : txt(b.tag, 80), lang: LANGS.has(b.lang) ? b.lang : 'hi' }
   }
-  const webOut = s => ({ delivery: true, pickup: true, cod: true, online: true, off: false, needStock: false, about: '', hours: '', fssai: '', slots: '', pins: '', fee: 0, freeAbove: 0, minOrder: 0, lang: 'hi', tag: '', ...s.web, slug: s.slug, url: siteOf(s.slug, dom.v), designs: DESIGNS })
+  const webOut = s => ({ delivery: true, pickup: true, cod: true, online: true, off: false, needStock: false, otp: true, about: '', hours: '', fssai: '', slots: '', pins: '', fee: 0, freeAbove: 0, minOrder: 0, lang: 'hi', tag: '', ...s.web, slug: s.slug, url: siteOf(s.slug, dom.v), designs: DESIGNS })
   async function webGet(id) { await base(); const [s] = await Q(`select slug, web, n, coalesce((select jsonb_object_agg(p, v) from kirana_app.photos f where f.shop = s.id and f.p in ('_logo','_cover')), '{}') as img from kirana_app.shops s where id=$1`, [id]); need(s, 'यह दुकान नहीं मिली', 404); return { ...webOut(s), img: s.img } }
   async function saveWeb(id, b) {
     const w = webForm(b), sl = String(b.slug ?? '').trim().toLowerCase(); need(w.delivery || w.pickup, 'घर पहुँचाना या दुकान से लेना, कम से कम एक चालू रखें'); need(w.cod || w.online, 'पैसे लेने का कम से कम एक तरीका चालू रखें')
@@ -79,9 +81,9 @@ export function online({ Q, tx, Err, txt, device, limit }) {
   let vapid = null
   async function keys() { if (vapid) return vapid; const k = webpush.generateVAPIDKeys(); await Q(`insert into kirana_app.conf(k,v) values('vapid',$1) on conflict do nothing`, [k]); return vapid = (await Q(`select v from kirana_app.conf where k='vapid'`))[0].v }
   const HOSTS = /(^|\.)(googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/
-  async function push(shop, m, perm = 'ordok') {
+  async function push(shop, m, perm = 'ordok', only) {
     const k = await keys(), all = await Q(`select p.endpoint, p.sub, d.staff, l.tok link, t.d->>'r' r, t.d is not null ok, m.d shop from kirana_app.push p join kirana_app.devices d on d.tok = p.tok and not d.off left join kirana_app.staff_links l on l.shop = p.shop and l.staff = d.staff left join kirana_app.recs t on t.shop = p.shop and t.s = 'T' and t.id = d.staff left join kirana_app.recs m on m.shop = p.shop and m.s = 'M' and m.id = 'shop' where p.shop=$1`, [shop])
-    const l = all.filter(x => !x.staff || x.ok && x.link && permsOf(x.shop, x.r).has(perm))
+    const l = all.filter(x => only ? x.staff === only && x.ok && x.link : !x.staff || x.ok && x.link && permsOf(x.shop, x.r).has(perm))
     await Promise.all(l.map(x => webpush.sendNotification(x.sub, JSON.stringify(x.staff ? { ...m, url: m.url.replace(/^\/s\/[\w-]+/, '/s/' + x.link) } : m), { TTL: 3600, urgency: 'high', timeout: 15000, vapidDetails: { subject: SITE || 'https://localhost', publicKey: k.publicKey, privateKey: k.privateKey } }).catch(async e => { if (e.statusCode === 404 || e.statusCode === 410) await Q('delete from kirana_app.push where endpoint=$1', [x.endpoint]); else console.error('push', e.statusCode ?? e.message) })))
   }
 
@@ -124,25 +126,26 @@ export function online({ Q, tx, Err, txt, device, limit }) {
   }
   /** ग्राहक ने वेबसाइट पर सूचना चालू की हो तो उसके डिवाइस पर, उसी की भाषा में, अपने आप */
   const words = new Map(), word = async (l, t) => { if (!words.has(l)) words.set(l, await readFile(new URL(`./public/i18n/${LANGS.has(l) ? l : 'hi'}.json`, import.meta.url), 'utf8').then(JSON.parse).catch(() => ({}))); return words.get(l)[t] ?? t }
-  async function tellBuyer(o) {
-    const m = BUYER[o.status === 'out' && o.mode === 'pickup' ? 'ready' : o.status]; if (!m) return; const l = await Q('select endpoint, sub, lang from kirana_app.buyer_push where ord=$1 limit 20', [o.id]); if (!l.length) return
+  async function tellBuyer(o, ev) {
+    const m = BUYER[ev ?? (o.status === 'out' && o.mode === 'pickup' ? 'ready' : o.status)]; if (!m) return; const l = await Q('select endpoint, sub, lang from kirana_app.buyer_push where ord=$1 limit 20', [o.id]); if (!l.length) return
     const [s] = await Q('select n from kirana_app.shops where id=$1', [o.shop]), k = await keys()
     await Promise.all(l.map(async x => {
       if (!URL.canParse(x.endpoint) || new URL(x.endpoint).protocol !== 'https:' || !HOSTS.test(new URL(x.endpoint).hostname) || x.sub?.endpoint !== x.endpoint) return
-      const f = t => t.replace('{no}', o.no).replace('{amt}', money(o.total)).replace('{why}', o.why).trim(), b = m[1]
+      const f = t => t.replace('{no}', o.no).replace('{amt}', money(o.total)).replace('{why}', o.why).replace('{rider}', o.rider_n).trim(), b = ev === 'near' && !o.otp ? 'सामान लेने के लिए तैयार रहें।' : m[1]
       await webpush.sendNotification(x.sub, JSON.stringify({ t: `${s.n}: ${f(await word(x.lang, m[0]))}`, b: o.why && o.status === 'rejected' ? o.why : f(await word(x.lang, b)), u: `${LINK}/o/${o.id}` }), { TTL: 86400, urgency: 'high', timeout: 15000, vapidDetails: { subject: SITE || 'https://localhost', publicKey: k.publicKey, privateKey: k.privateKey } }).catch(async e => { if (e.statusCode === 404 || e.statusCode === 410) await Q('delete from kirana_app.buyer_push where endpoint=$1', [x.endpoint]); else console.error('buyer push', e.statusCode ?? e.message) })
     }))
   }
-  let on = false; const startRing = () => { if (on) return; on = true; keys().catch(e => console.error('vapid', e.message)); const go = () => { ring().catch(e => console.error('ring', e.message)); due.sweep().catch(e => console.error('sweep', e.message)) }; go(); setInterval(go, 60000).unref() }
+  let on = false; const startRing = () => { if (on) return; on = true; keys().catch(e => console.error('vapid', e.message)); const go = () => { ring().catch(e => console.error('ring', e.message)); due.sweep().catch(e => console.error('sweep', e.message)); ride.sweep().catch(e => console.error('ride', e.message)) }; go(); setInterval(go, 60000).unref() }
 
-  const out = o => ({ id: o.id, no: o.no, rev: +o.rev, at: +o.at, name: o.name, ph: o.ph, ad: o.ad, pin: o.pin, mode: o.mode, slot: o.slot, pay: o.pay, items: o.items, sub: +o.sub, ship: +o.ship, total: +o.total, note: o.note, lang: o.lang, status: o.status, why: o.why, paid: o.paid, how: o.pay_how, pat: o.paid_at ? +o.paid_at : 0, ref: o.pay_ref, dev: o.dev, proof: +o.proof, pv: +(o.pv ?? 0), pchk: o.pchk ?? '', pwhy: o.pwhy ?? '', url: LINK ? `${LINK}/o/${o.id}` : '' })
+  const out = o => ({ id: o.id, no: o.no, rev: +o.rev, at: +o.at, name: o.name, ph: o.ph, ad: o.ad, pin: o.pin, mode: o.mode, slot: o.slot, pay: o.pay, items: o.items, sub: +o.sub, ship: +o.ship, total: +o.total, note: o.note, lang: o.lang, status: o.status, why: o.why, paid: o.paid, how: o.pay_how, pat: o.paid_at ? +o.paid_at : 0, ref: o.pay_ref, dev: o.dev, proof: +o.proof, pv: +(o.pv ?? 0), pchk: o.pchk ?? '', pwhy: o.pwhy ?? '', rider: o.rider ?? null, rn: o.rider_n ?? '', rph: o.rider_ph ?? '', rat: o.rider_at ? +o.rider_at : 0, rok: !!o.rider_ok, near: o.near_at ? +o.near_at : 0, code: !!o.otp, cok: o.otp_ok ?? null, lat: o.lat ?? null, lng: o.lng ?? null, url: LINK ? `${LINK}/o/${o.id}` : '' })
   const NEXT = { new: ['accepted', 'rejected'], accepted: ['packed', 'out', 'done', 'cancelled'], packed: ['out', 'done', 'cancelled'], out: ['done', 'cancelled'] }
   const pic = b => { const x = Buffer.from(String(b.data ?? ''), 'base64'), h = x.subarray(0, 12).toString('latin1'), type = h.startsWith('\xff\xd8') ? 'image/jpeg' : h.startsWith('RIFF') && h.endsWith('WEBP') ? 'image/webp' : h.startsWith('\x89PNG') ? 'image/png' : ''; need(type && x.length < 4e5, 'फ़ोटो सही नहीं है'); return { x, type } }
   /** कर्मचारी के फ़ोन पर वही चले जो उसके रोल में है। d.p न हो तो मालिक का डिवाइस है। */
   const may = async (req, ...k) => { const d = await device(req); need(!d.p || k.some(x => d.p.has(x)), 'यह काम आपके रोल में नहीं है', 403); return d }
   const due = dues({ Q, tx, Err, txt, limit, may, push, money, unseal, LINK_APP, keys, HOSTS, SITE, waSend: (...a) => quiet(waSend(...a)), waShop })
+  const ride = rides({ Q, tx, Err, txt, limit, may, push, tell: tellBuyer, out, permsOf, LINK_APP })
   const SHOP = {
-    ...due.SHOP,
+    ...due.SHOP, ...ride.SHOP,
     async web(b, req) { const d = await may(req, 'web'); return b.set ? saveWeb(d.shop, b.set) : webGet(d.shop) },
     async pay(b, req) { const d = await may(req); return b.set ? setPay(d.shop, b.set) : getPay(d.shop) },
     /** rev के बाद बदले ऑर्डर। पहली बार: सारे खुले और पिछले 30 दिन के। */
@@ -160,9 +163,11 @@ export function online({ Q, tx, Err, txt, device, limit }) {
         if (to === 'accepted' && b.q && typeof b.q === 'object') {
           items = items.map(i => { const n = Object.hasOwn(b.q, i.id) ? Number(b.q[i.id]) : i.q; need(Number.isFinite(n) && n >= 0 && n <= i.q, 'मात्रा सिर्फ़ घटा सकते हैं'); return { ...i, q: Math.round(n * 1000) / 1000, amt: r2(n * i.r) } }).filter(i => i.q > 0); need(items.length, 'कुछ भी नहीं दे सकते तो "मना करें" दबाएँ'); sub = r2(items.reduce((a, i) => a + i.amt, 0)); total = r2(sub + Number(o.ship))
         }
+        need(!['out', 'done'].includes(to) || !d.p || d.p.has('ordok') || o.rider === null || o.rider === d.staff, 'यह ऑर्डर किसी और के पास है', 403)
+        let cok = null; if (to === 'done' && o.otp) { const c = String(b.otp ?? '').trim(); cok = c === o.otp; if (!cok) { need(!c, 'कोड गलत है। ग्राहक के ऑर्डर पेज पर लिखा 4 अंक का कोड डालें।', 422); need(b.nocode === true, 'ग्राहक से 4 अंक का कोड लेकर डालें', 422) } }
         if (to === 'done') need(o.pay === 'cod' || o.paid || b.cash === true, 'पहले "पैसा मिल गया" दबाएँ, या ग्राहक के पेमेंट का इंतज़ार करें')
         const cash = to === 'done' && !o.paid, np = to === 'done' && o.mode === 'delivery' && !+o.proof && o.pchk !== 'ask'; need(!np || b.np === true, 'पहले पहुँचाए हुए सामान की फ़ोटो लें'); if (np) await q("update kirana_app.orders set pchk='none' where id=$1", [o.id])
-        return (await q('update kirana_app.orders set status=$2, why=$3, items=$4, sub=$5, total=$6, dev=case when $2=$7 then $8::int else dev end, paid=paid or $9, paid_at=case when $9 then now() else paid_at end, pay_how=case when $9 then $10 else pay_how end where id=$1 returning *', [o.id, to, txt(b.why, 200), JSON.stringify(items), sub, total, 'done', d.no, cash, 'नकद']))[0]
+        return (await q('update kirana_app.orders set status=$2, why=$3, items=$4, sub=$5, total=$6, dev=case when $2=$7 then $8::int else dev end, paid=paid or $9, paid_at=case when $9 then now() else paid_at end, pay_how=case when $9 then $10 else pay_how end, otp_ok=case when $2=$7 then $11::boolean else otp_ok end where id=$1 returning *', [o.id, to, txt(b.why, 200), JSON.stringify(items), sub, total, 'done', d.no, cash, 'नकद', cok]))[0]
       })
       if (!['paid', 'unpaid'].includes(to)) tellBuyer(o).catch(e => console.error('buyer push', e.message))
       if (to === 'done') { const [s] = await Q('select n from kirana_app.shops where id=$1', [d.shop]); return { order: out(o), sent: await quiet(waSend(o.ph, 'kirana_order_delivered', [s.n, o.no, `${LINK}/o/${o.id}`])) } }

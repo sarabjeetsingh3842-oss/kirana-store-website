@@ -13,7 +13,7 @@ import { online, SITE, LINK_APP } from './online.mjs'
 import { licence } from './lic.mjs'
 import { okOp, permsOf, tidy, view as seen, seesCost } from './roles.mjs'
 
-const URL_ = process.env.DATABASE_URL, SETUP = process.env.ADMIN_SETUP ?? '', PORT = +(process.env.PORT ?? 3000), PUB = join(import.meta.dirname, 'public'), ADM = join(import.meta.dirname, 'admin'), DUE = join(import.meta.dirname, 'due')
+const URL_ = process.env.DATABASE_URL, SETUP = process.env.ADMIN_SETUP ?? '', PORT = +(process.env.PORT ?? 3000), PUB = join(import.meta.dirname, 'public'), ADM = join(import.meta.dirname, 'admin'), DUE = join(import.meta.dirname, 'due'), APK = join(import.meta.dirname, 'apk')
 if (!URL_) { console.error('DATABASE_URL नहीं है'); process.exit(1) }
 const pool = new pg.Pool({ connectionString: URL_, max: 4, idleTimeoutMillis: 60000, connectionTimeoutMillis: 15000, ssl: /\.render\.com/.test(URL_) ? true : undefined })
 pool.on('error', e => console.error('db', e.message))
@@ -204,7 +204,7 @@ const body = (req, max) => new Promise((ok, no) => { const c = []; let n = 0; re
 let ready = false
 async function handle(req, res) {
   const u = new URL(req.url, 'http://x'), p = decodeURIComponent(u.pathname)
-  for (const [k, v] of [['X-Content-Type-Options', 'nosniff'], ['Referrer-Policy', 'no-referrer'], ['X-Frame-Options', 'SAMEORIGIN'], ['X-Robots-Tag', 'noindex'], ['Permissions-Policy', 'camera=(self), microphone=(), geolocation=()']]) res.setHeader(k, v)
+  for (const [k, v] of [['X-Content-Type-Options', 'nosniff'], ['Referrer-Policy', 'no-referrer'], ['X-Frame-Options', 'SAMEORIGIN'], ['X-Robots-Tag', 'noindex'], ['Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self)']]) res.setHeader(k, v)
   if (!process.env.INSECURE) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
   if (p === '/healthz') { res.writeHead(ready ? 200 : 503).end(ready ? 'ok' : 'starting'); return }
   const api = /^\/api\/(admin\/)?([a-z]+)$/.exec(p)
@@ -224,6 +224,7 @@ async function handle(req, res) {
   if (m?.[2]) { const [s] = ready ? await Q('select n from kirana_app.shops where link=$1 or id=(select shop from kirana_app.staff_links where tok=$1)', [m[1]]) : []; res.setHeader('Content-Type', MIME['.webmanifest']); res.writeHead(200).end(manifest('/s/' + m[1], s?.n ?? 'किराना ऐप')); return }
   if (p === '/.well-known/assetlinks.json') { res.setHeader('Content-Type', 'application/json'); res.writeHead(200).end(LINKS); return }
   if (p === '/admin/app.webmanifest') { res.setHeader('Content-Type', MIME['.webmanifest']); res.writeHead(200).end(manifest('/admin', 'किराना एडमिन')); return }
+  if (p === '/kirana-online.apk') { res.setHeader('Content-Disposition', 'attachment; filename="Kirana-Online.apk"'); if (await give(req, res, APK, 'kirana-online.apk', 'application/vnd.android.package-archive')) return }
   if (p === '/admin' || p === '/admin/') { res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"); if (await give(req, res, ADM, 'index.html')) return }
   if (p.startsWith('/admin/') && await give(req, res, ADM, p.slice(7))) return
   if (p !== '/' && !m && await give(req, res, PUB, p.slice(1))) return
