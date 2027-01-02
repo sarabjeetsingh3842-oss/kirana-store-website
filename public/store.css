@@ -257,3 +257,8 @@ html:not(.dv) .tk li{overflow-wrap:anywhere}
 /* जिस फ़ोटो की ज़मीन सफ़ेद है वह हल्के मंच पर घुल जाती है */
 html:not([data-k=dark]) :is(.pic,.kt i,.mi>.tp,.rl i,.walk i,.stage):has(.raw){background:linear-gradient(#fff,color-mix(in oklab,var(--ink) 7%,#fff))}:is(.pic,.mi>.tp,.stage):has(.raw)~.nf,.cd:has(.raw) .nf{color:#33444a}
 @media(min-width:761px) and (max-width:1500px){.tabs button{font-size:15px;padding:0 13px;min-height:38px}.sx{flex-wrap:nowrap}.sx h2{font-size:clamp(26px,2.9vw,42px)!important}}
+/* खुला सामान: असली फ़ोटो पूरे खाने में */
+:is(.pic,.kt i,.mi>.tp,.rl i,.walk i):has(>.full){position:relative;overflow:hidden;padding:0!important}:is(.pic,.kt i,.mi>.tp,.rl i,.walk i)>.pp.full,.tilt .pp.full{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;object-position:50% 50%;transform-origin:50% 50%}
+.cd:is(:hover,.hot) .pp.full,.kt:is(:hover,.hot) .pp.full,.mi:is(:hover,.hot) .pp.full{transform:scale(1.09)}.stage:has(.full) .tilt{inset:0!important}.stage:has(.full){background:var(--k)}
+.cd:has(.full) .nf{color:#33444a!important;background:#ffffffc9;opacity:.9;scale:.86}
+@media(min-width:761px) and (max-height:740px){.pd{row-gap:8px}.nr h2{font-size:19px;margin-bottom:3px}.nr .mi{gap:3px}.nr .mi>.tp{height:70px}.nr .mi .st{height:30px}.inf .st{margin:10px 0 4px;height:50px}.bp{margin-top:6px}}
