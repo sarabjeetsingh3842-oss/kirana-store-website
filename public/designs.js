@@ -5,7 +5,7 @@ export const DESIGNS = {
   haveli: { n: 'हवेली', color: '9c1f2e', night: '#1f080b', teal: '#4d141c', y: '#e9b44c', bg: '#fdf8ef', sf: '#f6ecdb', h: 'mid', k: 'arch', w: 'arch', o: ['wall', 'day', 'deal'] },
   bagh: { n: 'बाग़', color: '1e7a3c', night: '#07190d', teal: '#1b4a29', y: '#ffc65a', bg: '#f2f7ee', sf: '#e3eedc', h: 'panel', k: 'lift', w: 'disc', o: ['day', 'deal', 'wall'] },
   neel: { n: 'नील', color: '2446c8', night: '#070c24', teal: '#14205c', y: '#ffcb2e', bg: '#ffffff', sf: '#eef1fb', h: 'split', k: 'line', w: 'row', o: ['deal', 'day', 'wall'] },
-  kesar: { n: 'केसर', color: 'e06a00', night: '#211002', teal: '#5b2506', y: '#ffc04d', bg: '#fffaf1', sf: '#fbeed9', h: 'mid', k: 'vivid', w: 'disc', o: ['day', 'wall', 'deal'] },
+  kesar: { n: 'केसर', color: 'e06a00', night: '#211002', teal: '#5b2506', y: '#ffc04d', bg: '#fffaf1', sf: '#fbeed9', h: 'split', k: 'vivid', w: 'disc', o: ['day', 'wall', 'deal'] },
   gulab: { n: 'गुलाब', color: 'c2256b', night: '#220a18', teal: '#571a3d', y: '#ffb3c9', bg: '#fff6f8', sf: '#fbe6ed', h: 'panel', k: 'arch', w: 'tile', o: ['wall', 'deal', 'day'] },
   sona: { n: 'सोना', color: 'c9973a', night: '#0b0b0c', teal: '#1c1b1d', y: '#e3bb68', bg: '#121213', sf: '#1e1e20', h: 'mid', k: 'dark', w: 'row', o: ['day', 'wall', 'deal'] },
   chandni: { n: 'चाँदनी', color: '0b6e8f', night: '#0c1f2a', teal: '#17475c', y: '#9fdcf0', bg: '#ffffff', sf: '#f0f5f7', h: 'panel', k: 'line', w: 'arch', o: ['day', 'wall', 'deal'] }

@@ -1,5 +1,9 @@
 PHOTO CREDITS / फ़ोटो किसने खींची
 
+The same photos are also used with the background removed and a soft shadow added:
+pics/c/ and pics/x/ hold small and large versions of pics/p/ and pics/k/ under the same file names.
+Each one keeps the author and the licence of the photo it was made from, listed below.
+
 1. pics/p/ : photos of the actual packs
  Open Food Facts, Open Beauty Facts and Open Products Facts contributors, https://world.openfoodfacts.org
  Licence: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
