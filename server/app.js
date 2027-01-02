@@ -34,13 +34,17 @@ function limiter(max, ms) {
   return key => { const t = Date.now(); let v = m.get(key); if (!v || v.t < t) m.set(key, v = { n: 0, t: t + ms }); need(++v.n <= max, 'e_slow', 429) }
 }
 
+// नक्शे की टाइलें। मुफ़्त सर्वर की शर्तें: नाम दिखाना, थोक में न लेना। बदलना हो तो TILE_URL।
+const TILE = process.env.TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const spot = (a, b) => { const x = Number(a), y = Number(b); return a != null && b != null && x > 5 && x < 38 && y > 67 && y < 98.500 ? [Math.round(x * 1e6) / 1e6, Math.round(y * 1e6) / 1e6] : null }
+
 export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch }) {
   const { q, tx } = db, GATE = gateways(fetch_), G = google(fetch_), app = express()
   app.set('trust proxy', 1); app.disable('x-powered-by')
   app.use((req, res, next) => {
     res.set({
-      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY',
-      'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'DENY',
+      'Content-Security-Policy': `default-src 'self'; img-src 'self' data: blob: ${new URL(TILE.replace(/[{}]/g, '')).origin}; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'`
     })
     if (req.secure) res.set('Strict-Transport-Security', 'max-age=31536000')
     next()
@@ -64,7 +68,7 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
   }
   const load = async req => {
     const [p, F, c] = await Promise.all([payRow(req.shop), q("select p,v from kirana_app.photos where shop=$1 and p in ('_logo','_cover')", [req.shop.id]), settings()]), img = k => { const f = F.find(x => x.p === k); return f ? `${k}?v=${f.v}` : '' }
-    const s = { ...view(req.shop, p), logo: img('_logo'), cover: img('_cover'), google: !!c.gid, push: c.vapid }
+    const s = { ...view(req.shop, p), logo: img('_logo'), cover: img('_cover'), google: !!c.gid, push: c.vapid, tile: TILE, spot: spot(req.shop.web?.lat, req.shop.web?.lng) }
     if (req.query.design) { const l = look(String(req.query.design), String(req.query.color || '')); s.design = l.k; s.color = l.c } // सॉफ्टवेयर में डिज़ाइन की झलक
     return s
   }
@@ -74,6 +78,8 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
   const goods = async s => stock(s, await q(WP + ' order by w.id', [s.id]))
   const pub = p => ({ id: p.id, name: p.name, en: EN.get(p.name) || title(p.al), cat: CATS.includes(p.cat) ? p.cat : 'और सामान', unit: p.unit, price: r2(p.price), mrp: r2(p.mrp), left: p.left_q, icon: p.ic, color: p.co, img: p.photo_v == null ? null : `${encodeURIComponent(p.id)}?v=${p.photo_v}`, pic: p.photo_v == null ? picOf(p.name, EN.get(p.name) || p.al || '', p.cat) : undefined, about: p.about, loose: p.loose, featured: DAILY.has(p.name) })
   const pubOrder = (o, p) => ({ id: o.id, no: o.no, name: o.name, mobile: o.ph, address: o.ad, pin: o.pin, mode: o.mode, slot: o.slot, pay: o.pay, paid: o.paid, ref: o.pay_ref, status: o.status, why: o.why, items: o.items.map(i => ({ id: i.id, name: i.n, unit: i.u, q: i.q, price: i.r, amt: i.amt, gst: Number(i.gst) || 0 })), sub: o.sub, ship: o.ship, total: o.total, note: o.note, created: o.at, photo: Number(o.proof) || 0, due: owes(o) && p ? p.kind === 'upi' ? { kind: 'upi', url: upiLink(p.cfg, o) } : { kind: p.kind } : null })
+  const going = o => o.mode === 'delivery' && o.rider != null && ['accepted', 'packed', 'out'].includes(o.status)
+  const withRider = (o, s) => going(o) ? { rider: { name: o.rider_n || '', phone: /^[6-9]\d{9}$/.test(o.rider_ph) ? o.rider_ph : s.ph }, near: o.status === 'out' && !!o.near_at, otp: o.status === 'out' ? o.otp || '' : '', spot: spot(o.lat, o.lng) } : {}
   const owes = o => o.pay === 'online' && !o.paid && ['accepted', 'packed', 'out'].includes(o.status)
 
   // ---------- ग्राहक का लॉगिन: हर दुकान का अलग ----------
@@ -137,7 +143,7 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
       const ship = mode === 'delivery' && !(s.freeAbove > 0 && sub >= s.freeAbove) ? r2(s.deliveryFee) : 0, total = r2(sub + ship)
       if (b.total != null) need(r2(Number(b.total)) === total, 'e_price', 409)
       const [{ no }] = await q('select coalesce(max(no),0)+1 as no from kirana_app.orders where shop=$1', [row.id])
-      const [o] = await q('insert into kirana_app.orders(id,shop,no,name,ph,ad,pin,mode,slot,pay,items,sub,ship,total,note,lang) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) returning *', [token(16), row.id, no, name, m, address, pin, mode, str(b.slot, 60), pay, JSON.stringify(items), sub, ship, total, str(b.note, 300), /^[a-z]{2,3}$/.test(b.lang) ? (b.lang === 'kok' ? 'gom' : b.lang) : 'hi'])
+      const [o] = await q('insert into kirana_app.orders(id,shop,no,name,ph,ad,pin,mode,slot,pay,items,sub,ship,total,note,lang,lat,lng) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) returning *', [token(16), row.id, no, name, m, address, pin, mode, str(b.slot, 60), pay, JSON.stringify(items), sub, ship, total, str(b.note, 300), /^[a-z]{2,3}$/.test(b.lang) ? (b.lang === 'kok' ? 'gom' : b.lang) : 'hi', ...(mode === 'delivery' && Array.isArray(b.spot) && spot(...b.spot) || [null, null])])
       if (c) { await q('insert into buyer_orders values($1,$2)', [o.id, c.id]); await q("update customers set mobile=$2,address=case when $3='' then address else $3 end,pin=case when $4='' then pin else $4 end where id=$1", [c.id, m, address, pin]) }
       return o
     })
@@ -156,7 +162,12 @@ export function createApp({ db, origin = '', appUrl = '', fetch: fetch_ = fetch 
     } catch (e) { console.error('check', e.message) }
     return o
   }
-  api.get('/orders/:id', async (req, res) => { const p = await payRow(req.shop); res.json({ order: pubOrder(await settle(await order(req), p), p) }) })
+  api.get('/orders/:id', async (req, res) => { const p = await payRow(req.shop); const o = await settle(await order(req), p); res.json({ order: { ...pubOrder(o, p), ...withRider(o, req.shop) } }) })
+  // डिलीवरी वाले की लोकेशन, सिर्फ़ चलते ऑर्डर पर। रास्ते की लकीर सामान उठाने के बाद ही।
+  api.get('/orders/:id/track', async (req, res) => {
+    const o = await order(req), [k] = going(o) ? await q('select * from kirana_app.track where ord=$1', [o.id]) : []
+    res.json({ status: o.status, near: o.status === 'out' && !!o.near_at, now: Date.now(), ...(k ? { lat: k.lat, lng: k.lng, at: k.at, trail: o.status === 'out' ? k.trail || [] : [] } : {}) })
+  })
   api.get('/orders/:id/upi.svg', async (req, res) => { const o = await order(req), p = await payRow(req.shop); need(owes(o) && p?.kind === 'upi', 'e_bad', 404); res.type('svg').send(await QR.toString(upiLink(p.cfg, o), { type: 'svg', margin: 1 })) })
   api.post('/orders/:id/pay', async (req, res) => {
     const o = await order(req), p = await payRow(req.shop); need(owes(o) && p, 'e_nopay', 409)

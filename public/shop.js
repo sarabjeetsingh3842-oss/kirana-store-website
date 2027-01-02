@@ -1,6 +1,7 @@
 import { film, opening } from './film.js'
 import { pager, turnPages, reset } from './pages.js'
 import { motion, swap } from './motion.js'
+import { pick as pickMap, here, follow, following } from './map.js'
 import { esc, money, qty, art, real, scene, ic, CC, BASE, ASSET, wa, when, call, toast, waMark, waCheck } from './art.js'
 import { DESIGNS } from './designs.js'
 import { dress, find, kinds, brands, brandOf, W2, rank } from './look.js'
@@ -149,7 +150,7 @@ const V = {
     const d = store('kirana-me') || {}, me = ME || {}, low = sums().sub < S.minOrder, mode = S.delivery && !(low && S.pickup) ? 'delivery' : 'pickup', opt = (n, v, x, s, on, dis) => `<label class="op${dis ? ' dis' : ''}"><input type="radio" name="${n}" value="${v}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''} required><span><b>${x}</b>${s ? `<small>${s}</small>` : ''}</span></label>`, v = k => esc(d[k] || me[k] || '')
     const slots = S.slots.split('\n').map(s => s.trim()).filter(Boolean)
     return `<div class="fit co"><header class="hh"><h1>${t('finish')}</h1>${closed()}</header><form id="co" class="two"><div class="cf3"><fieldset class="f-a"><legend>${t('how_take')}</legend>${S.delivery ? opt('mode', 'delivery', t('at_home'), low ? t('need_min', { m: money(S.minOrder) }) : fee(), mode === 'delivery', low) : ''}${S.pickup ? opt('mode', 'pickup', t('from_shop'), esc(S.address) || t('self_pick2'), mode === 'pickup') : ''}</fieldset>
-    <fieldset class="f-b"><legend>${t('your_info')}</legend><label>${t('name')}<input name="name" required maxlength="80" autocomplete="name" value="${v('name')}"></label><label>${t('wa_mobile')} ${waMark}<input name="mobile" required inputmode="numeric" type="tel" autocomplete="tel-national" maxlength="14" value="${v('mobile')}"></label><div data-home><label>${t('address')}<textarea name="address" rows="2" maxlength="300" autocomplete="street-address">${v('address')}</textarea></label><label>${t('pin')}<input name="pin" inputmode="numeric" maxlength="6" autocomplete="postal-code" value="${v('pin')}"></label></div>${slots.length ? `<label>${t('when')}<select name="slot"><option value="">${t('asap')}</option>${slots.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>` : ''}<label>${t('note')}<input name="note" maxlength="300" placeholder="${t('note_ph')}"></label></fieldset>
+    <fieldset class="f-b"><legend>${t('your_info')}</legend><label>${t('name')}<input name="name" required maxlength="80" autocomplete="name" value="${v('name')}"></label><label>${t('wa_mobile')} ${waMark}<input name="mobile" required inputmode="numeric" type="tel" autocomplete="tel-national" maxlength="14" value="${v('mobile')}"></label><div data-home><label>${t('address')}<textarea name="address" rows="2" maxlength="300" autocomplete="street-address">${v('address')}</textarea></label><label>${t('pin')}<input name="pin" inputmode="numeric" maxlength="6" autocomplete="postal-code" value="${v('pin')}"></label>${STATIC ? '' : `<button type="button" class="btn w" data-spot>${ic('home')}${t('mp_btn')}</button><div class="hmb" id="hm"></div><div class="tips" role="group" aria-label="${t('dl_tips')}"><span>${t('dl_tips')}</span>${Object.keys(TIPS).map(k => `<label><input type="checkbox" name="tip" value="${k}"><span>${t(k)}</span></label>`).join('')}</div>`}</div>${slots.length ? `<label>${t('when')}<select name="slot"><option value="">${t('asap')}</option>${slots.map(s => `<option>${esc(s)}</option>`).join('')}</select></label>` : ''}<label>${t('note')}<input name="note" maxlength="300" placeholder="${t('note_ph')}"></label></fieldset>
     ${STATIC ? '' : `<fieldset class="f-c"><legend>${t('how_pay')}</legend>${S.cod ? opt('pay', 'cod', t('pay_cod'), '', 1) : ''}${S.online ? opt('pay', 'online', t('pay_online'), t('pay_online2'), !S.cod) : ''}</fieldset>`}</div><aside class="sm" id="cs"></aside></form></div>`
   },
   account() {
@@ -176,8 +177,25 @@ const V = {
       : D ? `<section class="upi"><div><h2>${o.status === 'accepted' ? t('acc1') : t('pay_online')}</h2><p>${t('pay_safe')}</p><button class="btn y" data-pay>${t('pay_now', { m })}</button>${D.kind === 'link' ? ref : ''}</div></section>`
       : o.status === 'done' ? `<section class="sb ok">${ic('ok', 30)}<div><h2>${t('done1')}</h2>${o.paid ? `<p>${t('paid')}</p>` : ''}<p>${t('bad_change')}</p>${waShop(`नमस्ते, ऑर्डर नंबर ${o.no} में सामान गलत, कम या खराब मिला है:\n${o.items.map(i => `${i.name}: ${i.q} ${i.unit}`).join('\n')}\n${location.origin}/o/${o.id}`, t('ask_shop'))}</div></section>`
       : o.status === 'accepted' || o.paid ? `<section class="sb ok">${ic('ok', 30)}<div><h2>${t(o.paid ? 'paid_thanks' : 'acc1')}</h2>${o.status === 'done' ? '' : `<p>${t('acc2')}</p>`}</div></section>` : ''
-    return `<div class="fit ord${billed ? ' bl' : ''}"><header class="hh"><h1>${t('order_no', { n: o.no })}</h1>${dead ? '' : `<ol class="tk">${F.map((f, i) => `<li class="${i <= at ? 'y' : ''}" ${i === at ? 'aria-current="step"' : ''}>${t(f[1])}</li>`).join('')}</ol>`}</header><div class="two"><div class="ob">${box}${o.photo ? `<figure class="dp"><img src="${BASE}/api/orders/${esc(o.id)}/photo?v=${o.photo}" alt="${t('done_ph')}"><figcaption>${t('done_ph')}</figcaption></figure>` : ''}${S.push && !dead && o.status !== 'done' && 'PushManager' in window && 'serviceWorker' in navigator ? `<p class="pb" id="pb">${store('kirana-push-' + o.id) ? `<span class="good">${ic('bell')} ${t('push_ok')}</span>` : `<button class="btn w" data-push>${ic('bell')}${t('push_on')}</button>`}</p>` : ''}</div><div class="ot">${billed ? bill(o) : `<ul class="ln">${o.items.map(i => { const p = M.get(i.id) || i; return `<li><span class="pic" style="--c:${CC[p.cat] || '#45525e'}">${art(p)}</span><div><b>${nm({ ...p, name: i.name })}</b><span class="mu">${qty(i.q, i.unit)}</span></div><strong>${money(i.amt)}</strong></li>` }).join('')}</ul>`}</div><aside class="sm"><dl><dt>${t('items')}</dt><dd>${money(o.sub)}</dd>${o.mode === 'pickup' ? '' : `<dt>${t('delivery')}</dt><dd>${o.ship ? money(o.ship) : t('free')}</dd>`}<dt class="t">${t('total')}</dt><dd class="t">${m}</dd></dl><p>${o.paid ? t('paid') : t(on ? 'pay_online' : 'pay_cod')}</p><p class="mu">${esc(o.name)}, ${esc(o.mobile)}${o.address ? `<br>${esc(o.address)} ${esc(o.pin)}` : ''}${o.slot ? `<br>${esc(o.slot)}` : ''}<br>${when(o.created)}</p>${o.status === 'new' ? '' : waShop(msg, t('whatsapp'))}<button class="btn w" data-again>${t('again')}</button>${o.status === 'new' ? `<button class="btn tb" data-cancel>${t('cancel')}</button>` : ''}<p class="mu">${t('keep_page')}</p></aside></div></div>`
+    return `<div class="fit ord${billed ? ' bl' : ''}"><header class="hh"><h1>${t('order_no', { n: o.no })}</h1>${dead ? '' : `<ol class="tk">${F.map((f, i) => `<li class="${i <= at ? 'y' : ''}" ${i === at ? 'aria-current="step"' : ''}>${t(f[1])}</li>`).join('')}</ol>`}</header><div class="two"><div class="ob">${following(o) ? rider(o) : ''}${box}${o.photo ? `<figure class="dp"><img src="${BASE}/api/orders/${esc(o.id)}/photo?v=${o.photo}" alt="${t('done_ph')}"><figcaption>${t('done_ph')}</figcaption></figure>` : ''}${S.push && !dead && o.status !== 'done' && 'PushManager' in window && 'serviceWorker' in navigator ? `<p class="pb" id="pb">${store('kirana-push-' + o.id) ? `<span class="good">${ic('bell')} ${t('push_ok')}</span>` : `<button class="btn w" data-push>${ic('bell')}${t('push_on')}</button>`}</p>` : ''}</div><div class="ot">${billed ? bill(o) : `<ul class="ln">${o.items.map(i => { const p = M.get(i.id) || i; return `<li><span class="pic" style="--c:${CC[p.cat] || '#45525e'}">${art(p)}</span><div><b>${nm({ ...p, name: i.name })}</b><span class="mu">${qty(i.q, i.unit)}</span></div><strong>${money(i.amt)}</strong></li>` }).join('')}</ul>`}</div><aside class="sm"><dl><dt>${t('items')}</dt><dd>${money(o.sub)}</dd>${o.mode === 'pickup' ? '' : `<dt>${t('delivery')}</dt><dd>${o.ship ? money(o.ship) : t('free')}</dd>`}<dt class="t">${t('total')}</dt><dd class="t">${m}</dd></dl><p>${o.paid ? t('paid') : t(on ? 'pay_online' : 'pay_cod')}</p><p class="mu">${esc(o.name)}, ${esc(o.mobile)}${o.address ? `<br>${esc(o.address)} ${esc(o.pin)}` : ''}${o.slot ? `<br>${esc(o.slot)}` : ''}<br>${when(o.created)}</p>${o.status === 'new' ? '' : waShop(msg, t('whatsapp'))}<button class="btn w" data-again>${t('again')}</button>${o.status === 'new' ? `<button class="btn tb" data-cancel>${t('cancel')}</button>` : ''}<p class="mu">${t('keep_page')}</p></aside></div></div>`
   }
+}
+// डिलीवरी वाला: नाम, कॉल, कोड और चलता हुआ नक्शा
+const rider = o => `<section class="rdr"><header><span class="rf">${ic('truck', 26)}</span><div><h2>${o.near ? t('rd_near') : o.status === 'out' ? t('rd_out') : t('rd_set', { name: esc(o.rider.name || S.name) })}</h2><p id="lt"></p><p class="lv" id="ls"></p></div>${o.rider.phone ? `<a class="btn rd1" href="tel:+91${esc(o.rider.phone)}" aria-label="${t('rd_call')}" title="${t('rd_call')}">${ic('phone', 22)}</a>` : ''}</header>${o.otp ? `<p class="ot1"><span>${t('rd_otp')}</span><b>${esc(o.otp)}</b></p>` : ''}<div id="lm" hidden></div></section>`
+const paint = o => { main.innerHTML = V.order(o); trace() }
+const trace = () => follow(() => cur, S.tile, S.spot, () => poll(true))
+// ऑर्डर करते समय घर की जगह (ज़रूरी नहीं)
+let SPOT = null, PM = null
+async function homeMap(ask) {
+  const b = $('#hm'); if (!b) return; SPOT ??= (store('kirana-me') || {}).spot || null
+  const show = async () => {
+    b.innerHTML = `<div class="mp"></div><p class="mph"><span>${t('mp_hint')}</span><button type="button" class="tb btn" data-nospot>${t('mp_del')}</button></p>`
+    try { PM?.remove(); PM = null; PM = await pickMap(b.firstChild, S.tile, SPOT, S.spot, x => { SPOT = x; draft() }) } catch { b.innerHTML = '' }
+  }
+  if (!ask) { if (SPOT) await show(); return }
+  const k = $('[data-spot]'); k.disabled = true
+  try { SPOT = await here(); draft() } catch { toast(t('mp_no')) } finally { k.disabled = false }
+  await show()
 }
 // दुकान के स्वीकार करते ही ग्राहक का बिल
 function bill(o) {
@@ -218,6 +236,7 @@ async function go(top = true) {
   if ($('#sort')) $('#sort').value = sort
   if (p === '/account' && ME) account(); else if (p === '/account' && $('#gu')) guest().then(L => { const g = $('#gu'); if (g) g.innerHTML = L.length ? olist(L) : `<div class="em"><p>${t('no_orders')}</p>${link('/', 'btn k', t('see_items'))}</div>` })
   if (p === '/') running()
+  if (p === '/checkout') homeMap(); if (/^\/o\//.test(p) && cur) trace()
   coSum(); bar(); turnPages(); document.querySelectorAll('input[type=tel]').forEach(waCheck); over()
   if (p === '/search' && !qs && top) si?.focus({ preventScroll: true })
   scrollTo(0, keep); where = location.pathname + location.search; fresh()
@@ -238,7 +257,7 @@ document.addEventListener('click', async e => {
     fly(ad); setQ(p.id, q ? q + step(p, q, 1) : p.loose ? Math.min(1, p.left) : 1); if (location.pathname === u('/cart')) { const y = scrollY; main.innerHTML = V.cart(); scrollTo(0, y) } else if (cart[p.id] !== q) toast(`✓ ${pn(p)}, ${qty(cart[p.id], p.unit)}`)
     return
   }
-  if (e.target.closest('[data-upd]')) { e.target.closest('[data-upd]').classList.add('go'); try { sessionStorage.setItem('kirana-upd', 1) } catch {} await Promise.all([location.href, ASSET + '/shop.js', ASSET + '/store.css', ASSET + '/pages.js', ASSET + '/motion.js', ASSET + '/film.js', ASSET + '/art.js', ASSET + '/i18n.js'].map(x => fetch(x, { cache: 'reload' }).catch(() => {}))); return location.reload() }
+  if (e.target.closest('[data-upd]')) { e.target.closest('[data-upd]').classList.add('go'); try { sessionStorage.setItem('kirana-upd', 1) } catch {} await Promise.all([location.href, ASSET + '/shop.js', ASSET + '/store.css', ASSET + '/pages.js', ASSET + '/motion.js', ASSET + '/map.js', ASSET + '/film.js', ASSET + '/art.js', ASSET + '/i18n.js'].map(x => fetch(x, { cache: 'reload' }).catch(() => {}))); return location.reload() }
   const d = e.target.closest('button[data-d]')
   if (d) { const s = d.closest('[data-q]'), id = s.dataset.q, q = cart[id] || 0, p = M.get(id), dir = +d.dataset.d, host = s.parentElement; if (dir > 0) fly(s); setQ(id, q ? q + step(p, q, dir) : p.loose ? Math.min(1, p.left) : 1); if (location.pathname === u('/cart')) { const y = scrollY, ly = $('.ln')?.scrollTop || 0; main.innerHTML = V.cart(); scrollTo(0, y); const l = $('.ln'); if (l) l.scrollTop = ly; main.querySelector(`[data-q="${CSS.escape(id)}"] [data-d="${dir}"]`)?.focus() } else host.querySelector(`[data-q] [data-d="${dir}"], [data-q] button`)?.focus({ preventScroll: true }); return }
   const w = e.target.closest('[data-set]'); if (w) return setQ(w.dataset.id, +w.dataset.set)
@@ -246,6 +265,8 @@ document.addEventListener('click', async e => {
   if (py) { py.disabled = true; try { const { url } = await call(`/orders/${cur.id}/pay`, {}); location.href = url } catch (x) { toast(x.message) } finally { py.disabled = false } return }
   if (e.target.closest('[data-again]')) { let n = 0; for (const i of cur.items) { const p = M.get(i.id); if (p?.left > 0 && p.price) { cart[i.id] = Math.min(i.q, p.left); n++ } } store(K('kirana-cart'), cart); toast(t(n < cur.items.length ? 't_some' : 't_all')); count(); return nav('/cart') }
   if (e.target.closest('[data-print]')) return print()
+  if (e.target.closest('[data-spot]')) return homeMap(true)
+  if (e.target.closest('[data-nospot]')) { SPOT = null; PM?.remove(); PM = null; $('#hm').innerHTML = ''; const d = store('kirana-me') || {}; delete d.spot; store('kirana-me', d); return }
   const pb = e.target.closest('[data-push]')
   if (pb) {
     pb.disabled = true
@@ -261,7 +282,8 @@ document.addEventListener('click', async e => {
   if (c) { if (!c.dataset.sure) { c.dataset.sure = 1; c.textContent = t('sure'); return } c.disabled = true; try { await call(`/orders/${cur.id}/cancel`, {}); toast(t('t_cancel')); await load() } catch (x) { toast(x.message) } return go(false) }
   if (e.target.closest('[data-out]')) { await call('/logout', {}).catch(() => {}); ME = null; frame(); nav('/') }
 })
-const draft = () => { const f = $('#co'); if (f) { const b = Object.fromEntries(new FormData(f)); store('kirana-me', { name: b.name, mobile: b.mobile, address: b.address, pin: b.pin }) } }
+const TIPS = { dl_1: 'घंटी न बजाएँ', dl_2: 'गेट पर दे दें', dl_3: 'पहुँचकर कॉल करें' } // दुकान को हिंदी में जाता है
+const draft = () => { const f = $('#co'); if (f) { const b = Object.fromEntries(new FormData(f)); store('kirana-me', { name: b.name, mobile: b.mobile, address: b.address, pin: b.pin, spot: SPOT || undefined }) } }
 document.addEventListener('change', async e => {
   const x = e.target
   if (x.id === 'brand') pick('b', x.value)
@@ -283,11 +305,11 @@ document.addEventListener('submit', async e => {
     if (f.id === 'co') {
       const s = sums(b.mode); draft()
       if (STATIC) { if (!S.whatsapp) throw new Error(t('closed')); location.href = wa(S.whatsapp, `नया ऑर्डर\n${lines().map(l => `${l.p.name}: ${l.q} ${l.p.unit} = ${money(l.p.price * l.q)}`).join('\n')}\nकुल ${money(s.total)}\n\n${b.name}, ${b.mobile}\n${b.mode === 'delivery' ? `${b.address} ${b.pin}` : 'दुकान से लूँगा'}\n${b.slot || ''}\n${b.note || ''}`); return }
-      const { order } = await call('/orders', { ...b, lang, items: lines().map(l => ({ id: l.p.id, q: l.q })), total: s.total })
+      const { order } = await call('/orders', { ...b, tip: undefined, note: [...new FormData(f).getAll('tip').map(k => TIPS[k]), b.note.trim()].filter(Boolean).join(', '), spot: b.mode === 'delivery' ? SPOT : null, lang, items: lines().map(l => ({ id: l.p.id, q: l.q })), total: s.total })
       cart = {}; store(K('kirana-cart'), cart); keep(order); store(K('kirana-orders'), [order.id, ...(store(K('kirana-orders')) || [])].slice(0, 20)); load().then(count).catch(() => {}); nav('/o/' + order.id); toast(t('t_got')); return
     }
     if (f.id === 'mi') { ME = (await call('/me', b)).me; frame(); toast(t('saved')); account(); return }
-    if (f.id === 'rf') { cur = (await call(`/orders/${cur.id}/ref`, b)).order; main.innerHTML = V.order(cur); toast(t('t_ref')); return }
+    if (f.id === 'rf') { cur = (await call(`/orders/${cur.id}/ref`, b)).order; paint(cur); toast(t('t_ref')); return }
   } catch (x) {
     const er = f.querySelector('.er'); if (er) er.textContent = x.message; else toast(x.message)
     if (x.code === 409 && f.id === 'co') { await load().catch(() => {}); count(); coSum(); const n = $('.er'); if (n) n.textContent = x.message }
@@ -299,7 +321,7 @@ let busy = false, last = 0
 async function poll(now) {
   const o = cur; if (!o || busy || ['cancelled', 'rejected'].includes(o.status) || (o.status === 'done' && (o.paid || o.pay === 'cod')) || (!now && Date.now() - last < (o.status === 'new' || o.due ? 5500 : 19500))) return
   busy = true; last = Date.now()
-  try { const n = (await call('/orders/' + o.id)).order; if (cur === o && (n.status !== o.status || n.paid !== o.paid || n.total !== o.total || n.ref !== o.ref || n.photo !== o.photo)) { cur = n; if (main.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && n.status === o.status) return; main.innerHTML = V.order(n); if (n.status !== o.status) { toast(t('s_' + n.status)); beep(); document.title = `${t('s_' + n.status)} | ${S.name}` } } } catch {} finally { busy = false }
+  try { const n = (await call('/orders/' + o.id)).order; if (cur === o && (n.status !== o.status || n.paid !== o.paid || n.total !== o.total || n.ref !== o.ref || n.photo !== o.photo || n.near !== o.near || n.otp !== o.otp || n.rider?.name !== o.rider?.name || n.rider?.phone !== o.rider?.phone)) { cur = n; if (main.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && n.status === o.status) return; paint(n); if (n.status !== o.status) { toast(t('s_' + n.status)); beep(); document.title = `${t('s_' + n.status)} | ${S.name}` } } } catch {} finally { busy = false }
 }
 setInterval(poll, 2000); document.addEventListener('visibilitychange', () => document.hidden || poll(true)); addEventListener('pageshow', e => e.persisted && poll(true))
 

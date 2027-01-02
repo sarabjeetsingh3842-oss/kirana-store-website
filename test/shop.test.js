@@ -178,6 +178,21 @@ test('खोज: किसी भी लिपि में, छोटी गल
   for (const [x, i] of [['आटा', 0], ['aata', 0], ['ਆਟਾ', 0], ['नमक', 1], ['साबुन', 2], ['मैगी', 3], ['magi', 3], ['कोलगेट', 4], ['makkhan', 5]]) assert.equal(find(L, x)[0]?.id, i, x)
   assert.equal(find(L, 'xyzq').length, 0); assert.equal(kinds(L, 'hi').length, 0)
 })
+test('डिलीवरी वाले की लोकेशन: सिर्फ़ उसी ऑर्डर पर, रास्ते की लकीर और कोड सामान उठाने के बाद, खत्म होते ही बंद', async () => {
+  await q("update kirana_app.shops set web=web||'{\"lat\":28.65,\"lng\":77.19}' where id='s2'"); assert.deepEqual((await B('/api/shop')).b.shop.spot, [28.65, 77.19])
+  await item('naksha', 'नक्शे वाला', 'नग', 60, 50); const go = x => B('/api/orders', { ...form, items: [{ id: 'naksha', q: 1 }], ...x }, { headers: { 'X-Forwarded-For': '10.9.9.9' } })
+  const first = await go({ spot: [28.6512345678, 77.2] }); assert.equal(first.s, 201, JSON.stringify(first.b))
+  const o = first.b.order, get = async () => (await B('/api/orders/' + o.id)).b.order, tr = async () => (await B(`/api/orders/${o.id}/track`)).b
+  let [r] = await q('select lat,lng from kirana_app.orders where id=$1', [o.id]); assert.deepEqual([r.lat, r.lng], [28.651235, 77.2])
+  for (const spot of [['x', 1], [0, 0], [99, 77], null, 'a']) { const z = (await go({ spot })).b.order; [r] = await q('select lat from kirana_app.orders where id=$1', [z.id]); assert.equal(r.lat, null); await B(`/api/orders/${z.id}/cancel`, {}) }
+  assert.equal((await get()).rider, undefined); assert.equal((await tr()).lat, undefined)
+  await q("update kirana_app.orders set status='accepted',rider='r1',rider_n='राजू',rider_ph='9811112222',rider_at=now(),otp='4821' where id=$1", [o.id])
+  await q("insert into kirana_app.track(ord,lat,lng,at,trail) values($1,28.66,77.18,now(),'[[28.66,77.18,1]]')", [o.id])
+  let g = await get(), k = await tr(); assert.deepEqual(g.rider, { name: 'राजू', phone: '9811112222' }); assert.equal(g.otp, ''); assert.deepEqual(g.spot, [28.651235, 77.2]); assert.equal(k.lat, 28.66); assert.deepEqual(k.trail, [])
+  assert.equal((await A(`/api/orders/${o.id}/track`)).s, 404)
+  await q("update kirana_app.orders set status='out',near_at=now() where id=$1", [o.id]); g = await get(); k = await tr(); assert.equal(g.otp, '4821'); assert.equal(g.near, true); assert.equal(k.trail.length, 1)
+  await q("update kirana_app.orders set status='done' where id=$1", [o.id]); g = await get(); k = await tr(); assert.equal(g.rider, undefined); assert.equal(k.lat, undefined); assert.equal((await q('select 1 from kirana_app.track where ord=$1', [o.id])).length, 0)
+})
 test('CSV पढ़ना', () => assert.deepEqual(csv.parse('\uFEFFname;price\r\n"आटा; 5 किलो";265\r\n'), [{ name: 'आटा; 5 किलो', price: '265' }]))
 
 test('हर सामान पर असली फ़ोटो', async () => {
