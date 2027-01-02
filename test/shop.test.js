@@ -176,6 +176,7 @@ test('लाइसेंस खत्म: दुकान दिखती है
 test('खोज: किसी भी लिपि में, छोटी गलती के साथ भी', async () => {
   const { dress, find, kinds } = await import('../public/look.js'), L = ['Aashirvaad Shudh Chakki Atta 5kg', 'Tata Salt 1kg', 'Lux Rose Soap 100g', 'Maggi Masala Noodles 70g', 'Colgate Strong Teeth Toothpaste 500g', 'Amul Butter 100g'].map((name, i) => dress({ id: i, name, en: '', cat: 'नाश्ता', icon: 'box', color: '', left: 5 }))
   for (const [x, i] of [['आटा', 0], ['aata', 0], ['ਆਟਾ', 0], ['नमक', 1], ['साबुन', 2], ['मैगी', 3], ['magi', 3], ['कोलगेट', 4], ['makkhan', 5]]) assert.equal(find(L, x)[0]?.id, i, x)
+  assert.equal(find([...L, dress({ id: 9, name: 'Bhindi (Lady Finger)', en: '', al: 'भिंडी okra', cat: 'अनाज', icon: 'box', color: '', left: 5 })], 'okra')[0]?.id, 9)
   assert.equal(find(L, 'xyzq').length, 0); assert.equal(kinds(L, 'hi').length, 0)
 })
 test('डिलीवरी वाले की लोकेशन: सिर्फ़ उसी ऑर्डर पर, रास्ते की लकीर और कोड सामान उठाने के बाद, खत्म होते ही बंद', async () => {
