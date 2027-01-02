@@ -87,3 +87,6 @@ When the owner saves a UPI ID in the shop settings, the app server creates the s
 - W writes orders.lat, orders.lng (the customer's spot, nullable) when placing the order. Delivery instructions go first in orders.note.
 - Shop's spot: shops.web.lat, shops.web.lng. shops.web.otp = false turns the code off.
 - kirana_app.track: one row per open order, newest fix, about every 5 s moving, 15 s standing. trail is empty until `out`. A trigger deletes the row on done, cancelled, rejected, or another rider. `at` is the time of the fix.
+
+## Built-in items (app 3.4.0)
+Every shop gets the whole list from `public/items.json` (built from catalog.tsv, 2,760 items) on its first join. Existing shops get only what they lack, once per list version (`shop.ktl`); their own items are not touched. Ids are made from the name. Branded: mrp and sell filled, st 0, po true. Loose goods and items without a known price: sell 0, so they stay out of web_products until the shop types a rate. `al` = Hindi search words, `ck` = MRP not confirmed.
