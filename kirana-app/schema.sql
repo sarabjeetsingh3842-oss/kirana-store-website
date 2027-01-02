@@ -83,3 +83,13 @@ create unique index if not exists lics_open on kirana_app.lics(shop) where how =
 -- पहुँचाने की फ़ोटो की जाँच। pchk: null = जाँच बाकी, ok = सही, ask = मालिक देखे, none = बिना फ़ोटो पूरा हुआ। ask में proof 0 रहता है, ग्राहक को फ़ोटो नहीं दिखती।
 alter table kirana_app.orders add column if not exists pchk text, add column if not exists pwhy text not null default '', add column if not exists ptry int not null default 0, add column if not exists pv bigint not null default 0;
 alter table kirana_app.proofs add column if not exists h text, add column if not exists v bigint not null default 0;
+
+-- डिलीवरी वाला और उसकी लाइव लोकेशन (3.3)। rider: कर्मचारी की id, '' = मालिक खुद, null = अभी कोई नहीं। otp ग्राहक को दिखता है, डिलीवरी वाला देते समय डालता है।
+alter table kirana_app.orders add column if not exists rider text, add column if not exists rider_n text not null default '', add column if not exists rider_ph text not null default '', add column if not exists rider_at timestamptz, add column if not exists rider_ok timestamptz, add column if not exists near_at timestamptz, add column if not exists otp text, add column if not exists otp_ok boolean, add column if not exists lat double precision, add column if not exists lng double precision;
+-- हर चालू ऑर्डर की सबसे नई लोकेशन। trail सिर्फ़ सामान उठाने के बाद का रास्ता: [[lat,lng,सेकंड],...]
+create table if not exists kirana_app.track(ord text primary key references kirana_app.orders(id) on delete cascade, lat double precision not null, lng double precision not null, acc real, spd real, hdg real, at timestamptz not null, trail jsonb not null default '[]');
+-- ऑर्डर पूरा या रद्द होते ही लोकेशन मिट जाए, चाहे किसी ने भी बदला हो
+create or replace function kirana_app.trk_clear() returns trigger language plpgsql as $f$ begin if new.status in ('done','cancelled','rejected') or new.rider is distinct from old.rider then delete from kirana_app.track where ord = new.id; end if; return null; end $f$;
+create or replace trigger trk_clear after update of status, rider on kirana_app.orders for each row execute function kirana_app.trk_clear();
+-- Android की लोकेशन सेवा की चाबी: सिर्फ़ लोकेशन भेज सकती है, और कुछ नहीं
+create table if not exists kirana_app.track_keys(tok text primary key, shop text not null references kirana_app.shops(id) on delete cascade, staff text not null, at timestamptz not null default now(), used timestamptz);

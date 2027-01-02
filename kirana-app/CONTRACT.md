@@ -81,3 +81,9 @@ When the owner saves a UPI ID in the shop settings, the app server creates the s
 - ऐप का सर्वर फ़ोटो को खुद देखता है (vis.mjs, मुफ़्त मॉडल, फ़ोटो बाहर नहीं जाती)। `orders.pchk`: null = जाँच बाकी, ok, ask = मालिक देखे, none = बिना फ़ोटो पूरा हुआ। **फ़ोटो ग्राहक को तभी दिखाएँ जब `orders.proof > 0`।** ask में proof 0 रहता है, फ़ोटो proofs में होती है।
 
 - Item photos (3.2): the app shows the shop's own photo, else `SITE_URL/pics.json` by name, else the same rules as the website's server/pics.js, copied into the app at build time (src/ui/picrule.js, look.js). If data/pics.txt, look.js or the file names in public/pics change, tell the app side. vis/ref.bin + ref.json hold ready vectors of public/pics/p for the delivery check (names in lower case).
+
+## Live delivery (3.3)
+- A writes, W reads: orders.rider (staff id, '' = owner, null = none), rider_n, rider_ph (the rider's number, else the shop's), rider_at, rider_ok (rider took it), near_at (at the door), otp (4 digits or null; W shows it from `out` on), otp_ok (true = code matched, false = handed over without the code, null = no code).
+- W writes orders.lat, orders.lng (the customer's spot, nullable) when placing the order. Delivery instructions go first in orders.note.
+- Shop's spot: shops.web.lat, shops.web.lng. shops.web.otp = false turns the code off.
+- kirana_app.track: one row per open order, newest fix, about every 5 s moving, 15 s standing. trail is empty until `out`. A trigger deletes the row on done, cancelled, rejected, or another rider. `at` is the time of the fix.
